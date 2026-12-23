@@ -5,8 +5,8 @@ Search your own files by what is in them: the photo, the page of the PDF, the se
 It runs on your Windows PC. Your files never leave it.</p>
 
 <p align="center">
-<a href="https://github.com/nhaajtt/effodio/releases/latest"><img src="https://img.shields.io/github/v/release/nhaajtt/effodio?label=release&color=2b5cff" alt="Latest release"></a>
-<a href="https://github.com/nhaajtt/effodio/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/nhaajtt/effodio/ci.yml?branch=master&label=tests" alt="Tests"></a>
+<a href="https://github.com/nhxzjt/effodio/releases/latest"><img src="https://img.shields.io/github/v/release/nhxzjt/effodio?label=release&color=2b5cff" alt="Latest release"></a>
+<a href="https://github.com/nhxzjt/effodio/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/nhxzjt/effodio/ci.yml?branch=master&label=tests" alt="Tests"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2b5cff" alt="Windows 10 and 11">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b5cff" alt="MIT licence"></a>
 </p>
@@ -158,7 +158,7 @@ and the tests end the program at bad moments on purpose: in the middle of a writ
 On 15 December 2026 we read the public pages of Fenn, LocalSynapse, SearchAble, PixaFind, LocalSpider, FileScope and FilePilot AI.
 None of them describes the five things above. Some come near in one point: Fenn can anonymise a file before you share it, and
 FilePilot limits an assistant to the folders you allow. We read pages, not their code: if one of them does more than it says,
-[tell us](https://github.com/nhaajtt/effodio/issues) and this paragraph changes.
+[tell us](https://github.com/nhxzjt/effodio/issues) and this paragraph changes.
 
 ## Thanks and licence
 
@@ -169,4 +169,4 @@ Built on [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) by G
 
 *Effodio* is Latin for "I dig out". The pictures here use made-up and freely licensed files; none is anyone's real file.
 
-MIT © nhaajtt
+MIT © Nhaajt
