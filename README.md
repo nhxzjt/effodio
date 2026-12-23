@@ -109,8 +109,9 @@ will answer.
 There is no account, no telemetry, and nothing to upload to.
 
 **The honest limits.** A program that already runs as you can read your disk without asking Effodio. FFmpeg and the speech
-program run as separate processes but not in the sealed container, because they have to open the file themselves, and so are the large previews in the window. Camera RAW and HEIC pictures take
-the sealed path, but have not been tried with real files of those kinds. The installer is not signed, so Windows asks before
+program run as separate processes but not in the sealed container, because they have to open the file themselves, and so are the large previews in the window. HEIC and AVIF pictures
+take the sealed path where Windows has the codec, and go through FFmpeg where it has not. Camera RAW pictures take the sealed path,
+but have not been tried with real files. The installer is not signed, so Windows asks before
 running it. All of it is in [docs/SAFETY.md](docs/SAFETY.md) and [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## And the rest

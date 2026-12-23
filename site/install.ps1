@@ -84,16 +84,25 @@
   # against its SHA-256 before it gets its name.
   function Get-Checked([string[]]$urls, [string]$target, [long]$size, [string]$expected) {
     $part = "$target.part"
-    foreach ($url in $urls) {
-      Write-Host "        from $url"
-      # Twice when what was there from before came out wrong: once more from the first byte.
-      foreach ($try in 1, 2) {
+    $open = [Collections.ArrayList]@($urls)
+    $wrong = @{}
+    $stumbles = 0
+    while ($open.Count -gt 0) {
+      $before = if (Test-Path $part) { (Get-Item $part).Length } else { 0L }
+      foreach ($url in @($open)) {
+        Write-Host "        from $url"
         try { $from = Get-Part $url $part $size }
         catch {
           $why = $_.Exception
-          while ($why.InnerException) { $why = $why.InnerException }
+          $answer = 0
+          while ($true) {
+            if ($why -is [Net.WebException] -and $why.Response) { $answer = [int]$why.Response.StatusCode }
+            if (-not $why.InnerException) { break }
+            $why = $why.InnerException
+          }
           Write-Host "        couldn't get it there: $($why.Message)" -ForegroundColor Yellow
-          break
+          if ($answer -ge 400 -and $answer -lt 500 -and $answer -ne 408 -and $answer -ne 429) { $open.Remove($url) }
+          continue
         }
         Write-Host '        checking SHA-256... ' -NoNewline
         $got = Get-Sha256 $part
@@ -104,9 +113,15 @@
         }
         Write-Host "wrong ($got): not the file expected, thrown away" -ForegroundColor Yellow
         Remove-Item $part -Force
-        if ($from -eq 0) { break }
-        Write-Host '        once more, from the start'
+        $wrong[$url]++
+        if ($from -eq 0 -or $wrong[$url] -ge 2) { $open.Remove($url) }
       }
+      if ($open.Count -eq 0) { break }
+      $now = if (Test-Path $part) { (Get-Item $part).Length } else { 0L }
+      $stumbles = if ($now -gt $before) { 1 } else { $stumbles + 1 }
+      if ($stumbles -ge 5) { break }
+      Write-Host "        trying again in $(3 * $stumbles) seconds"
+      Start-Sleep -Seconds (3 * $stumbles)
     }
     throw "No address gave $(Split-Path $target -Leaf) whole. Run the command again to try once more; nothing half-done is used."
   }
@@ -119,9 +134,7 @@
   $pack = Join-Path $models 'Pack'
   New-Item -ItemType Directory -Force -Path $pack | Out-Null
 
-  # FFmpeg already on the computer is used as it is.
-  $hasFfmpeg = [bool](Get-Command ffmpeg.exe -ErrorAction SilentlyContinue)
-  $wanted = @($files | Where-Object { -not ($hasFfmpeg -and $_.name -like 'ffmpeg-*') })
+  $wanted = @($files)
 
   Write-Host ''
   Write-Host "Effodio $version" -ForegroundColor Cyan
@@ -130,7 +143,6 @@
   Write-Host 'To download (each one checked against its SHA-256 before it is used):'
   Write-Host ("  {0,-38} {1,10}  {2}" -f $name, (Show-Size $setupBytes), 'the app (Effodio, MIT)')
   foreach ($file in $wanted) { Write-Host ("  {0,-38} {1,10}  {2}" -f $file.name, (Show-Size $file.bytes), $file.what) }
-  if ($hasFfmpeg) { Write-Host '  (FFmpeg is already on this computer: it is used as it is)' }
   $total = $setupBytes + ($wanted | Measure-Object -Property bytes -Sum).Sum
   Write-Host ("  {0,-38} {1,10}" -f 'in all, at most', (Show-Size $total))
   $drive = Get-PSDrive -Name ($env:LOCALAPPDATA.Substring(0, 1)) -ErrorAction SilentlyContinue
@@ -178,8 +190,6 @@
     if (-not (Test-Path $app)) { throw "The installer finished but $app isn't there." }
     Write-Host "done ($home_)" -ForegroundColor Green
 
-    # The search model goes where the app reads it from (the files in Pack again, not a second copy), so the app
-    # opens ready. The speech and answers kits are taken from Pack the moment they're turned on.
     Write-Host 'Putting the search model in place... ' -NoNewline
     $helper = Join-Path $home_ 'effodio-helper.exe'
     $placing = Start-Process -FilePath $helper -ArgumentList 'model' -Wait -PassThru -WindowStyle Hidden

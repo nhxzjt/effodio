@@ -16,7 +16,8 @@ together; words found in the file add to that. Results that trail far behind the
 matches", and a search for something that isn't there says so.
 
 Files are read by Windows itself where it has a reader: its OCR for text in pictures, its PDF renderer for scanned
-pages, its codecs for HEIC and RAW. Audio and video go through FFmpeg, running as a separate process.
+pages, its codecs for HEIC and RAW. Audio and video go through FFmpeg, running as a separate process, and so do HEIC and AVIF pictures
+where Windows has no codec for them.
 
 The index remembers which model and vector version made it, and never mixes them. A test checks that this build's
 vectors match stored reference vectors (cosine ≥ 0.999) before anything else is trusted.
@@ -30,6 +31,7 @@ git clone --depth 1 --branch b11461 https://github.com/ggml-org/llama.cpp vendor
 python -m venv vendor\tools-venv && vendor\tools-venv\Scripts\pip install cmake ninja
 scripts\build-llama.cmd cpu
 cargo test --release
+scripts\build-vulkan-deps.cmd && scripts\build-llama.cmd vulkan
 pwsh scripts\package.ps1          # -Full: with the search model, the face models and FFmpeg inside
 ```
 
@@ -38,13 +40,12 @@ rights. It isn't signed, so Windows asks before running it: More info, then Run 
 
 To work on it: `cargo build -p effodio-helper`, then `cd app && npx tauri dev`.
 
-**FFmpeg.** Recordings and videos need `ffmpeg` and `ffprobe` on the PATH or beside `effodio.exe`
-(`winget install Gyan.FFmpeg`). Without them everything else still works, and Settings says so.
+**FFmpeg.** Effodio looks for `ffmpeg` and `ffprobe` beside `effodio.exe`, then for the copy it fetched itself (`effodio-helper model`
+gets it), then on the PATH.
 
-**Graphics card.** The app runs the model on the processor unless a GPU build of llama.cpp is beside it and the speed
-check finds it faster with the same vectors. To build one, install the Vulkan SDK (or run
-`scripts\build-vulkan-deps.cmd`, which builds what's needed from source), then `scripts\build-llama.cmd vulkan` and
-`pwsh scripts\package.ps1 -Flavor vulkan`.
+**Graphics card.** The installer carries llama.cpp's Vulkan engine beside the one for the processor, and the speed check decides which
+is used. `scripts\build-vulkan-deps.cmd` makes what that build needs from source, at fixed versions, so the Vulkan SDK does not have to
+be installed. `pwsh scripts\package.ps1 -Flavor cpu` makes an installer for the processor only, about 5 MB smaller.
 
 ## Checking it
 

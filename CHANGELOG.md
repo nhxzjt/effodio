@@ -1,7 +1,29 @@
 # Changes
 
-## Unreleased
+## 0.6.2
 
+In short: the install command now brings everything Effodio needs on a computer that has nothing, and the graphics card is used
+where it is faster.
+
+- **The graphics card.** The installer now carries the graphics card version of the model's engine (Vulkan: NVIDIA, AMD and
+  Intel), beside the one for the processor. Until now the choice in Settings had nothing behind it unless you built Effodio
+  yourself. The speed check decides: the card is used only when it is faster and gives the same vectors. After an update Effodio
+  measures again, once. When the card cannot take the model, or a run died while it was used, the processor does the work. Add-ons that
+  screen recorders and overlays put into every program that uses the card are kept out of Effodio.
+- **Speech on a bare Windows.** The speech program needs Microsoft's C++ runtime. The app carried it for itself but not for that
+  program, so on a computer without it, listening to recordings failed. It gets the app's copy now.
+- **New recordings and photos.** A recording added while Effodio runs was listened to, and a new photo looked at for faces, only at the
+  next start. Both happen right after the file is read now.
+- **iPhone pictures.** HEIC and AVIF pictures were read only where Windows had the codecs from its Store, one of them paid. Where
+  they are missing, FFmpeg reads the picture now, held to that one format and three decoders, for at most 60 seconds.
+- **HDR video.** Frames of a video with 10 bits to a colour (what an iPhone records by default) were read as noise, so such a
+  video could not be found by what is in it. Its colours are right now. After the update Effodio looks once for such videos, and
+  for HEIC and AVIF pictures it had to refuse, and reads them again by itself.
+- **FFmpeg.** The command always brings FFmpeg 9.0.2, and Effodio uses that copy first. An older FFmpeg already on the computer
+  used to be taken instead.
+- **The install command holds on.** When a server is slow or the connection drops, it goes round the addresses again, up to five times
+  without progress, and goes on where it stopped. One timeout used to end the whole install. The two face models now come from
+  OpenCV's own GitHub first, with Hugging Face behind it.
 - A date in a search with a year no calendar has (`after:66663333333333332/2`, found by the query fuzzer) is no longer read as a
   date. In 0.6.1 and earlier it gave a filter with a meaningless date.
 

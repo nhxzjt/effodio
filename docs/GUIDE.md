@@ -70,16 +70,25 @@ irm https://effodio.nhaajt.com/install.ps1 | iex
 ```
 
 Paste it into PowerShell (5.1 or 7). That one command downloads the installer and every model and tool Effodio can use (about 1.5 GB: 1,515,789,203 bytes of
-models and tools, with the 16.1 MB installer; less if FFmpeg is already installed), installs it for the current user and opens it ready, with an icon on the desktop and the command `effodio` in new
+models and tools, with the 20.9 MB installer), installs it for the current user and opens it ready, with an icon on the desktop and the command `effodio` in new
 terminals. For each file it shows what it is, who made it
 and under what licence, where it comes from, and a bar with the size, speed and time left; each is checked against the
 SHA-256 written into the script before it's used. A download that's cut off goes on where it stopped next time, and
-files already here aren't downloaded again. A file that is already there is checked once, and again whenever its size
+files already here aren't downloaded again. When a server is slow or the connection drops, the command goes round the addresses again by
+itself. A file that is already there is checked once, and again whenever its size
 or time of change differs from the last time. Run it again to update.
 
-On disk it takes at most about 1.9 GB: the 1.52 GB of files, FFmpeg's three programs unpacked from their zip (329 MB), the
-speech program unpacked (23 MB) and the app (about 70 MB). The sizes are those of the files in the install list
+On disk it takes about 2 GB: the 1.52 GB of files, FFmpeg's three programs unpacked from their zip (329 MB), the
+speech program unpacked (23 MB) and the app (about 110 MB). The sizes are those of the files in the install list
 (`effodio-helper files`) and of the zips' contents.
+
+Nothing else has to be on the computer: the C++ runtime, FFmpeg, the speech program and the engine for graphics cards all come with
+it. What Windows itself brings is used as it is: its reader of words in pictures (in the languages Windows is set up for) and
+WebView2, which the installer fetches from Microsoft on the rare computer without it.
+
+**The graphics card.** The first start measures the processor and the graphics card (NVIDIA, AMD or Intel, through Vulkan) and uses the
+card for reading your files when it is faster and gives the same vectors. Settings > Reading files shows the result and lets you
+choose. Searching stays on the processor. If the card cannot take the model, the processor does the work.
 
 **Where the files come from.** Effodio's own copy at `effodio.nhaajt.com/models/` when it has the file, else the place its makers
 publish it (Hugging Face, GitHub). The app checks the size and SHA-256 of every file whatever its source, so neither has

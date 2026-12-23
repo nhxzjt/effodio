@@ -57,14 +57,22 @@ Effodio opens them in a process of its own, `effodio-helper reader`:
 Pictures in formats only Windows has a codec for (HEIC, AVIF, RAW and the like), the pages of a scanned PDF drawn as
 pictures, and the words Windows reads in them, are done by the reader too. A test ends the reader in exactly those requests and
 checks that the file is left out rather than opened by the helper; another test reads an AVIF picture, a PDF page and the
-words in them in the real container. A HEIC or camera RAW file takes the same path (Windows' own decoder, handed the bytes), but
-was not tried with a file of those kinds.
+words in them in the real container. A HEIC picture was read that way too, on a computer with the codecs; a camera RAW file takes the
+same path but was not tried.
+
+Windows reads HEIC and AVIF only with codecs from its Store, and a new computer often lacks them. When the reader answers that it
+cannot decode such a picture, FFmpeg does, as it does for videos: a separate process outside the container, told to open nothing
+but that file, to take it for nothing but that format, to use only the HEVC and AV1 decoders, and ended after 60 seconds. What the
+camera wrote about the picture still comes from the sealed reader. A picture that ended the reader is never given to FFmpeg.
 
 If the helper process itself dies on a file (a decoder that crashes in it, the model, memory that runs out), it has left a
 mark on that file before it started, and the next run finds it. The first time the file goes to the end of the queue and is
 read alone, because a power cut or a blue screen leaves the same mark. The second time, on the same unchanged file, it is
 marked "could not be read" with the reason and left alone, and the files after it are read. A run that is told to stop
 (you quit, or stop it) takes its mark away. The same goes for the face search and for speech.
+
+The helper tells Vulkan, which it uses for the graphics card, to load no add-ons of other programs. Screen recorders and overlays
+(OBS, Medal and the like) register themselves to be loaded into every program that uses the card, and the helper holds the key.
 
 What cannot go in the container, and why:
 
