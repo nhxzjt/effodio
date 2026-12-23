@@ -27,9 +27,10 @@ fn tool(name: &str, variable: &str) -> Option<PathBuf> {
             return Some(beside);
         }
     }
-    std::env::var_os("PATH")
-        .and_then(|paths| std::env::split_paths(&paths).map(|p| p.join(&file)).find(|p| p.is_file()))
-        .or_else(|| find(&crate::config::models_folder().join("Tools").join("media"), &file, 0))
+    find(&crate::config::models_folder().join("Tools").join("media"), &file, 0).or_else(|| {
+        let paths = std::env::var_os("PATH")?;
+        std::env::split_paths(&paths).map(|p| p.join(&file)).find(|p| p.is_file())
+    })
 }
 
 /// A program somewhere under a folder (the copy of FFmpeg Effodio fetched for itself).
@@ -49,7 +50,6 @@ fn find(folder: &Path, file: &str, depth: usize) -> Option<PathBuf> {
     None
 }
 
-/// FFmpeg: `$EFFODIO_FFMPEG`, beside this executable, on the PATH, or the copy Effodio fetched for itself.
 pub fn ffmpeg() -> Option<PathBuf> {
     tool("ffmpeg", "EFFODIO_FFMPEG")
 }
@@ -87,6 +87,7 @@ pub struct Probe {
     pub height: u32,
     pub title: Option<String>,
     pub artist: Option<String>,
+    pub deep_colour: bool,
 }
 
 /// What a recording or video holds, read by ffprobe.
@@ -121,6 +122,8 @@ pub fn probe(path: &Path) -> Result<Probe> {
                 out.has_video = true;
                 out.width = stream["width"].as_u64().unwrap_or(0) as u32;
                 out.height = stream["height"].as_u64().unwrap_or(0) as u32;
+                let colours = stream["pix_fmt"].as_str().unwrap_or_default();
+                out.deep_colour = colours.ends_with("le") || colours.ends_with("be");
             }
             _ => {}
         }
@@ -265,7 +268,7 @@ pub fn frames(path: &Path, from_second: f64) -> Result<Frames> {
     let child = run
         .arg("-i")
         .arg(path)
-        .args(["-an", "-sn", "-dn", "-vf", &filter, "-f", "image2pipe", "-c:v", "ppm", "-"])
+        .args(["-an", "-sn", "-dn", "-vf", &filter, "-pix_fmt", "rgb24", "-f", "image2pipe", "-c:v", "ppm", "-"])
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
@@ -294,7 +297,7 @@ pub fn frame_at(path: &Path, second: f64, side: u32) -> Result<Picture> {
         .args(["-v", "error", "-nostdin", "-protocol_whitelist", LOCAL_ONLY, "-ss", &format!("{:.3}", second.max(0.0))])
         .arg("-i")
         .arg(path)
-        .args(["-an", "-frames:v", "1", "-vf", &filter, "-f", "image2pipe", "-c:v", "ppm", "-"])
+        .args(["-an", "-frames:v", "1", "-vf", &filter, "-pix_fmt", "rgb24", "-f", "image2pipe", "-c:v", "ppm", "-"])
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
@@ -302,6 +305,32 @@ pub fn frame_at(path: &Path, second: f64, side: u32) -> Result<Picture> {
     let picture = read_ppm(child.stdout.as_mut().unwrap());
     let _ = child.kill();
     let _ = child.wait();
+    picture
+}
+
+const STILL_LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
+
+pub fn still(path: &Path) -> Result<Picture> {
+    let ffmpeg = ffmpeg().ok_or_else(|| anyhow!("FFmpeg isn't installed"))?;
+    let mut child = command(&ffmpeg)
+        .args(["-v", "error", "-nostdin", "-protocol_whitelist", "file,pipe"])
+        .args(["-codec_whitelist", "hevc,libdav1d,av1", "-f", "mov", "-i"])
+        .arg(path)
+        .args(["-an", "-sn", "-dn", "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "image2pipe", "-c:v", "ppm", "-"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .context("can't run ffmpeg")?;
+    let mut output = child.stdout.take().context("ffmpeg has no output")?;
+    let (finished, waiting) = std::sync::mpsc::channel::<()>();
+    let ending = std::thread::spawn(move || {
+        let _ = waiting.recv_timeout(STILL_LIMIT);
+        let _ = child.kill();
+        let _ = child.wait();
+    });
+    let picture = read_ppm(&mut output);
+    drop(finished);
+    let _ = ending.join();
     picture
 }
 
@@ -327,7 +356,9 @@ fn read_ppm(input: &mut impl Read) -> Result<Picture> {
     }
     let width: usize = token(input)?.parse()?;
     let height: usize = token(input)?.parse()?;
-    let _max = token(input)?;
+    if token(input)? != "255" {
+        bail!("a frame with more than 8 bits to a colour");
+    }
     if width == 0 || height == 0 || width * height > 64_000_000 {
         bail!("an impossible frame size");
     }
@@ -395,6 +426,43 @@ mod tests {
         assert_eq!((first.width, first.height, first.rgb[0]), (2, 1, 10));
         assert_eq!(read_ppm(&mut input).unwrap().rgb[0], 200);
         assert!(read_ppm(&mut input).is_err());
+        assert!(read_ppm(&mut &b"P6\n1 1\n65535\n\0\0\0\0\0\0"[..]).is_err());
+    }
+
+    #[test]
+    fn a_film_with_ten_bits_to_a_colour_keeps_its_colours() {
+        let Some(ffmpeg) = ffmpeg() else {
+            eprintln!("FFmpeg isn't here: skipped");
+            return;
+        };
+        let folder = tempfile::tempdir().unwrap();
+        let film = folder.path().join("ten.mkv");
+        let made = command(&ffmpeg)
+            .args(["-v", "error", "-f", "lavfi", "-i", "color=c=red:s=64x64:d=4:r=5", "-pix_fmt", "yuv420p10le"])
+            .args(["-c:v", "ffv1"])
+            .arg(&film)
+            .status()
+            .unwrap();
+        assert!(made.success());
+        let red =
+            |picture: &Picture| picture.rgb.chunks(3).all(|pixel| pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60);
+        assert!(red(&frame_at(&film, 1.0, 64).unwrap()));
+        assert!(red(&frames(&film, 0.0).unwrap().next().unwrap().1));
+    }
+
+    #[test]
+    fn a_phone_picture_is_read_without_the_codecs_of_windows() {
+        if ffmpeg().is_none() {
+            eprintln!("FFmpeg isn't here: skipped");
+            return;
+        }
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("data");
+        let picture = still(&data.join("words.avif")).unwrap();
+        assert_eq!((picture.width, picture.height), (960, 240));
+        let folder = tempfile::tempdir().unwrap();
+        let playlist = folder.path().join("list.heic");
+        std::fs::write(&playlist, "#EXTM3U\n#EXTINF:1,\nhttp://127.0.0.1:9/a.ts\n").unwrap();
+        assert!(still(&playlist).is_err());
     }
 
     #[test]

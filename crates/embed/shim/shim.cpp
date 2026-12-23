@@ -33,6 +33,11 @@ bool is_gpu(ggml_backend_dev_t device) {
     return type == GGML_BACKEND_DEVICE_TYPE_GPU || type == GGML_BACKEND_DEVICE_TYPE_IGPU;
 }
 
+ggml_backend_dev_t first_gpu() {
+    ggml_backend_dev_t discrete = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU);
+    return discrete ? discrete : ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_IGPU);
+}
+
 void fail(char * err, int errlen, const char * format, ...) {
     if (!err || errlen <= 0) return;
     va_list args;
@@ -201,6 +206,8 @@ ge_ctx * ge_open(const char * text_path, const char * media_path, int max_tokens
     ge_ctx * ctx = new ge_ctx();
     llama_model_params model_params = llama_model_default_params();
     model_params.n_gpu_layers = use_gpu ? 999 : 0;
+    ggml_backend_dev_t chosen[2] = { use_gpu ? first_gpu() : nullptr, nullptr };
+    model_params.devices = chosen;
     ctx->model = llama_model_load_from_file(text_path, model_params);
     if (!ctx->model) {
         fail(err, errlen, "can't load %s", text_path);
@@ -213,6 +220,7 @@ ge_ctx * ge_open(const char * text_path, const char * media_path, int max_tokens
     params.n_ubatch = max_tokens;
     params.n_seq_max = MAX_SEQUENCES;
     params.kv_unified = true;
+    params.op_offload = use_gpu != 0;
     params.embeddings = true;
     params.pooling_type = LLAMA_POOLING_TYPE_MEAN;
     params.n_threads = threads;

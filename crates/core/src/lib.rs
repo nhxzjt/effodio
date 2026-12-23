@@ -18,6 +18,7 @@ pub mod query;
 pub mod readers;
 pub mod recycle;
 pub mod request;
+pub mod reread;
 pub mod rest;
 pub mod rules;
 pub mod search;

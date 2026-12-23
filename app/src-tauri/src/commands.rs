@@ -156,7 +156,7 @@ pub(crate) fn run_task(
                 let shared = state(&ended);
                 *slot(&shared).lock().unwrap() = None;
             }
-            if channel == "model" && model_ready() {
+            if model_ready() && (channel == "model" || channel == "speed" && Config::load().setup_done) {
                 start_index(&ended, None);
             }
         },

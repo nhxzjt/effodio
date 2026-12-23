@@ -37,8 +37,34 @@ pub fn load_with_words(
                 }
                 Err(_) => {}
             }
-            Err(error)
+            phone_picture(path).ok_or(error)
         }
+    }
+}
+
+type Loaded = (Picture, serde_json::Map<String, serde_json::Value>, Option<super::sandbox::Words>);
+
+fn phone_picture(path: &Path) -> Option<Loaded> {
+    if !matches!(crate::kinds::extension(path).as_str(), "heic" | "heif" | "avif") {
+        return None;
+    }
+    let exif = super::sandbox::exif_of(path).ok()?;
+    let picture = super::media::still(path).ok()?;
+    Some((shrunk(picture), exif, None))
+}
+
+fn shrunk(picture: Picture) -> Picture {
+    let (width, height) = (picture.width as u32, picture.height as u32);
+    if width <= MAX_SIDE && height <= MAX_SIDE {
+        return picture;
+    }
+    match image::RgbImage::from_raw(width, height, picture.rgb) {
+        Some(whole) => from_dynamic(DynamicImage::ImageRgb8(whole).resize(
+            MAX_SIDE,
+            MAX_SIDE,
+            image::imageops::FilterType::Triangle,
+        )),
+        None => Picture { width: 0, height: 0, rgb: Vec::new() },
     }
 }
 

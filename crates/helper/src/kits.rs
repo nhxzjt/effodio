@@ -85,12 +85,23 @@ const MEDIA: Kit = Kit {
     }],
 };
 
-/// Fetches FFmpeg if this computer has none.
 pub fn get_media() -> Result<()> {
-    if effodio_core::readers::media::ffmpeg().is_some() {
+    if ready(&MEDIA) {
         return Ok(());
     }
-    get(&MEDIA)
+    get(&MEDIA).or_else(|error| effodio_core::readers::media::ffmpeg().map(|_| ()).ok_or(error))
+}
+
+const CPP_RUNTIME: [&str; 4] = ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll", "vcomp140.dll"];
+
+fn lend_runtime(from: &Path, program: &Path) -> Result<()> {
+    for name in CPP_RUNTIME {
+        let (ours, target) = (from.join(name), program.with_file_name(name));
+        if ours.is_file() && !target.exists() {
+            std::fs::copy(&ours, &target)?;
+        }
+    }
+    Ok(())
 }
 
 fn kit(name: &str) -> Result<&'static Kit> {
@@ -312,7 +323,11 @@ fn listen(kit: &Kit, path: &Path) -> Result<Vec<(f64, f64, String)>> {
         bail!("FFmpeg could not read its sound");
     }
     let base = folder.join(format!("{}", std::process::id()));
-    let ran = quiet(&program(kit).ok_or_else(|| anyhow!("the speech kit isn't there"))?)
+    let whisper = program(kit).ok_or_else(|| anyhow!("the speech kit isn't there"))?;
+    if let Some(home) = std::env::current_exe().ok().as_deref().and_then(Path::parent) {
+        lend_runtime(home, &whisper)?;
+    }
+    let ran = quiet(&whisper)
         .arg("-m")
         .arg(model(kit).unwrap_or_default())
         .arg("-f")
@@ -548,6 +563,29 @@ pub fn handle(request: &Value) -> Option<Result<Value>> {
             Ok(json!({}))
         })()),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod runtime_tests {
+    use super::*;
+
+    #[test]
+    fn the_speech_program_gets_the_runtime_the_app_brought() {
+        let work = std::env::temp_dir().join(format!("effodio-runtime-{}", std::process::id()));
+        let (app, speech) = (work.join("app"), work.join("speech"));
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::create_dir_all(&speech).unwrap();
+        for name in CPP_RUNTIME {
+            std::fs::write(app.join(name), b"ours").unwrap();
+        }
+        std::fs::write(speech.join("vcomp140.dll"), b"its own").unwrap();
+        lend_runtime(&app, &speech.join("whisper-cli.exe")).unwrap();
+        let there = |name: &str| std::fs::read(speech.join(name)).unwrap();
+        assert_eq!(there("msvcp140.dll"), b"ours");
+        assert_eq!(there("vcomp140.dll"), b"its own");
+        assert!(CPP_RUNTIME.iter().all(|name| speech.join(name).is_file()));
+        std::fs::remove_dir_all(&work).unwrap();
     }
 }
 

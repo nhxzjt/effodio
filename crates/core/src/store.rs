@@ -626,6 +626,33 @@ impl Store {
         Ok(left.into_values().flatten().collect())
     }
 
+    pub fn read_again(&mut self, files: &[i64]) -> Result<()> {
+        let transaction = self.db.transaction()?;
+        let listened_to = table_exists(&transaction, "speech_scans");
+        for file in files {
+            delete_segments(&transaction, *file)?;
+            transaction.execute(
+                "UPDATE files SET state = 'pending', progress = 0, error = NULL, indexed_at = NULL WHERE id = ?",
+                [file],
+            )?;
+            if listened_to {
+                transaction.execute("DELETE FROM speech_scans WHERE file = ?", [file])?;
+            }
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
+    pub fn a_run_ended_on_a_file(&self, what: &str) -> Result<bool> {
+        if !self.strikes(what)?.is_empty() {
+            return Ok(true);
+        }
+        let mut select = self.db.prepare("SELECT DISTINCT pid, began FROM marks WHERE what = ?")?;
+        let runs = select.query_map([what], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let runs: Vec<(i64, i64)> = runs.collect::<rusqlite::Result<_>>()?;
+        Ok(runs.into_iter().any(|(pid, began)| !crate::alive::runs(pid, began)))
+    }
+
     /// Holds it against the file that `what` could not be done with it, as when a run ends on it.
     pub fn strike(&self, what: &str, file: i64) -> Result<()> {
         add_strike(&self.db, what, file)

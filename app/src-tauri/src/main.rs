@@ -300,7 +300,10 @@ fn main() {
                 if !hidden {
                     show_main(&handle, None, wanted.as_deref());
                 }
-                start_index(&handle, None);
+                let outdated = config::Speed::load().is_some_and(|speed| !speed.is_from(env!("CARGO_PKG_VERSION")));
+                if !(outdated && model_ready() && speed_check(handle.clone()).is_ok()) {
+                    start_index(&handle, None);
+                }
             }
             Ok(())
         })

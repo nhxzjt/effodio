@@ -83,6 +83,7 @@ pub fn run(quick: bool) -> Result<()> {
         agreement: None,
         cpu_image: Some(cpu.image),
         gpu_image: None,
+        version: env!("CARGO_PKG_VERSION").into(),
     };
     // Backends are loaded once per process, and the processor run left the graphics card's out: the card is measured
     // in a process of its own.

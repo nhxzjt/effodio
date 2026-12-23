@@ -61,8 +61,21 @@ pub fn sources(wanted: &Wanted) -> Vec<String> {
     // `$EFFODIO_MIRROR` stands in for Effodio's own, for a company that keeps its own copy.
     let mirror = std::env::var("EFFODIO_MIRROR").unwrap_or_else(|_| MIRROR.to_string());
     urls.push(format!("{}/{}", mirror.trim_end_matches('/'), wanted.name));
+    urls.extend(on_the_makers_own_github(wanted.name).map(str::to_string));
     urls.push(wanted.origin.to_string());
     urls
+}
+
+fn on_the_makers_own_github(name: &str) -> Option<&'static str> {
+    match name {
+        "face_detection_yunet_2023mar.onnx" => Some(
+            "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
+        ),
+        "face_recognition_sface_2021dec.onnx" => Some(
+            "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx",
+        ),
+        _ => None,
+    }
 }
 
 fn partial(target: &Path) -> PathBuf {
@@ -242,6 +255,17 @@ mod tests {
     fn wanted<'a>(name: &'a str, bytes: &[u8], sha: &'a mut String) -> Wanted<'a> {
         *sha = Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect();
         Wanted { name, bytes: bytes.len() as u64, sha256: sha, origin: "http://127.0.0.1:9/nowhere" }
+    }
+
+    #[test]
+    fn the_face_models_have_a_second_home() {
+        for file in effodio_faces::files::ALL {
+            let origin = file.url();
+            let wanted = Wanted { name: file.name, bytes: file.bytes, sha256: file.sha256, origin: &origin };
+            let hosts = sources(&wanted);
+            assert!(hosts.iter().any(|url| url.starts_with("https://github.com/opencv/") && url.ends_with(file.name)));
+            assert!(hosts.contains(&origin));
+        }
     }
 
     #[test]

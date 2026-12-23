@@ -22,6 +22,54 @@ fn avif() -> PathBuf {
     path.join("words.avif").canonicalize().unwrap()
 }
 
+#[test]
+fn a_phone_picture_this_windows_has_no_codec_for_is_read_by_ffmpeg() {
+    if effodio_core::readers::media::ffmpeg().is_none() {
+        eprintln!("FFmpeg isn't here: skipped");
+        return;
+    }
+    reader();
+    let mut bytes = std::fs::read(avif()).unwrap();
+    bytes[8..12].copy_from_slice(b"zzzz");
+    let folder = tempfile::tempdir().unwrap();
+    let unknown = folder.path().join("unknown.avif");
+    std::fs::write(&unknown, &bytes).unwrap();
+    assert!(winrt::decode(&unknown, 4096).is_err());
+    assert!(sandbox::wic_picture(&unknown, false).is_err());
+    let (picture, _, words) = images::load_with_words(&unknown, true).unwrap();
+    assert_eq!((picture.width, picture.height), (960, 240));
+    assert!(words.is_none());
+    let other = folder.path().join("unknown.png");
+    std::fs::write(&other, &bytes).unwrap();
+    assert!(images::load_with_words(&other, true).is_err());
+}
+
+#[test]
+#[ignore]
+fn phone_pictures_named_by_the_person_are_read_by_the_sealed_reader() {
+    let Some(files) = std::env::var_os("EFFODIO_PHONE_PICTURES") else { return };
+    reader();
+    for file in std::env::split_paths(&files) {
+        let (picture, exif, _) = sandbox::wic_picture(&file, false).expect("the sealed reader could not decode it");
+        let again = effodio_core::readers::media::still(&file).unwrap();
+        println!(
+            "{}: {}x{} sealed, {}x{} FFmpeg, {exif:?}",
+            file.display(),
+            picture.width,
+            picture.height,
+            again.width,
+            again.height
+        );
+        assert_eq!((picture.width, picture.height), (again.width, again.height));
+        let far = effodio_core::readers::media::difference(
+            &effodio_core::readers::media::signature(&picture),
+            &effodio_core::readers::media::signature(&again),
+        );
+        println!("difference {far:.4}");
+        assert!(far < 0.03);
+    }
+}
+
 /// A PDF with one page that has nothing written on it, as a scan has no text layer.
 fn pdf_without_text() -> Vec<u8> {
     let objects = [

@@ -77,6 +77,37 @@ pub fn open_model(text_only: bool, device: Device) -> Result<Embedder> {
     Embedder::open(&effodio_embed::Options::in_folder(&config::models_folder(), text_only, device))
 }
 
+pub fn open_whole_model(device: Device) -> Result<Embedder> {
+    match open_model(false, device) {
+        Err(error) if device == Device::Gpu => {
+            emit(
+                &json!({"event": "note", "note": format!("the graphics card could not take the model, the processor does the work: {error:#}")}),
+            );
+            open_model(false, Device::Cpu)
+        }
+        opened => opened,
+    }
+}
+
+fn look_and_listen(config: &Config, store: &mut Store, stop: &AtomicBool) {
+    if config.faces && !stop.load(Ordering::Relaxed) && effodio_faces::Faces::ready(&config::models_folder()) {
+        if let Err(error) = faces::scan(store, stop) {
+            emit(&json!({"event": "note", "note": format!("faces: {error:#}")}));
+        }
+    }
+    if config.speech && !stop.load(Ordering::Relaxed) {
+        if let Err(error) = kits::listen_all(store, stop) {
+            emit(&json!({"event": "note", "note": format!("speech: {error:#}")}));
+        }
+    }
+}
+
+fn reading_device(config: &Config, store: &Store) -> Result<Device> {
+    let device = device(config);
+    let after_a_crash = device == Device::Gpu && store.a_run_ended_on_a_file(effodio_core::store::READING)?;
+    Ok(if after_a_crash { Device::Cpu } else { device })
+}
+
 /// One JSON value per line on stdout, flushed: the app reads them as they come.
 pub fn emit(value: &serde_json::Value) {
     let mut out = std::io::stdout().lock();
@@ -191,28 +222,22 @@ fn index(arguments: &Arguments) -> Result<()> {
         "event": "crawled", "files": found.files.len(), "added": added, "changed": changed, "removed": removed,
         "cloud_only": found.cloud_only, "datasets": found.datasets,
     }));
+    effodio_core::reread::what_was_misread(&mut store, &stop)?;
     effodio_core::insight::backfill_tones(&mut store, &stop)?;
-    if config.faces && effodio_faces::Faces::ready(&config::models_folder()) {
-        if let Err(error) = faces::scan(&mut store, &stop) {
-            emit(&json!({"event": "note", "note": format!("faces: {error:#}")}));
-        }
-    }
-    if config.speech {
-        if let Err(error) = kits::listen_all(&mut store, &stop) {
-            emit(&json!({"event": "note", "note": format!("speech: {error:#}")}));
-        }
-    }
+    look_and_listen(&config, &mut store, &stop);
     let counts = store.counts()?;
     if counts.pending == 0 && counts.partial == 0 {
         emit(&json!({"event": "finished", "indexed": 0, "failed": 0, "seconds": 0.0, "stopped": false}));
         return Ok(());
     }
     emit(&json!({"event": "loading"}));
-    let mut model = Model(open_model(false, device(&config))?);
+    let mut model = Model(open_whole_model(reading_device(&config, &store)?)?);
     emit(&json!({"event": "loaded", "gpu": model.0.gpu, "backends": Embedder::backends()}));
     let options = Options { ocr: config.ocr, exposed: config.exposed, ..Options::default() };
     let mut indexer = Indexer { store: &mut store, embed: &mut model, options, stop: &stop, pause: &pause };
     indexer.run(|event: Event| emit(&serde_json::to_value(&event).unwrap_or_default()))?;
+    drop(model);
+    look_and_listen(&config, &mut store, &stop);
     Ok(())
 }
 
@@ -261,10 +286,12 @@ fn touch(arguments: &Arguments) -> Result<()> {
         emit(&json!({"event": "finished", "indexed": 0, "failed": 0, "seconds": 0.0, "stopped": false}));
         return Ok(());
     }
-    let mut model = Model(open_model(false, device(&config))?);
+    let mut model = Model(open_whole_model(reading_device(&config, &store)?)?);
     let options = Options { ocr: config.ocr, exposed: config.exposed, ..Options::default() };
     let mut indexer = Indexer { store: &mut store, embed: &mut model, options, stop: &stop, pause: &pause };
     indexer.run(|event: Event| emit(&serde_json::to_value(&event).unwrap_or_default()))?;
+    drop(model);
+    look_and_listen(&config, &mut store, &stop);
     Ok(())
 }
 

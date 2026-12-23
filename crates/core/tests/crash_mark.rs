@@ -165,6 +165,19 @@ fn a_file_that_was_being_read_when_the_power_went_is_read_in_the_next_run() {
 }
 
 #[test]
+fn a_run_that_died_on_a_file_is_known_to_the_next_until_the_file_is_read() {
+    let (_work, store, file) = one_file("a.png");
+    store.mark(READING, &[file]).unwrap();
+    assert!(!store.a_run_ended_on_a_file(READING).unwrap());
+    the_power_goes(&store);
+    assert!(store.a_run_ended_on_a_file(READING).unwrap());
+    store.settle_unfinished().unwrap();
+    assert!(store.a_run_ended_on_a_file(READING).unwrap());
+    store.forgive(READING, file).unwrap();
+    assert!(!store.a_run_ended_on_a_file(READING).unwrap());
+}
+
+#[test]
 fn a_file_that_changed_since_starts_anew() {
     let (_work, store, id) = one_file("thesis.docx");
     for size in 5000..5004 {

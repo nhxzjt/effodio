@@ -165,6 +165,7 @@ impl Embedder {
                 .map(PathBuf::from)
                 .or_else(|| std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)))
         });
+        std::env::set_var("VK_LOADER_LAYERS_DISABLE", "~implicit~");
         let dir = CString::new(folder.map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()).unwrap();
         unsafe { ge_init(dir.as_ptr(), cpu_only as c_int) != 0 }
     }

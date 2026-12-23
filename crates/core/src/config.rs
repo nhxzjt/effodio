@@ -292,9 +292,15 @@ pub struct Speed {
     pub cpu_image: Option<f64>,
     #[serde(default)]
     pub gpu_image: Option<f64>,
+    #[serde(default)]
+    pub version: String,
 }
 
 impl Speed {
+    pub fn is_from(&self, version: &str) -> bool {
+        self.version == version
+    }
+
     pub fn load() -> Option<Speed> {
         serde_json::from_slice(&std::fs::read(speed_file()).ok()?).ok()
     }
@@ -311,6 +317,7 @@ impl Speed {
             agreement: None,
             cpu_image: None,
             gpu_image: None,
+            version: String::new(),
         }
     }
 }
@@ -318,6 +325,15 @@ impl Speed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_measurement_from_an_earlier_version_is_known_as_one() {
+        let earlier = r#"{"device":"cpu","image":1.0,"screenshot":2.0,"passage":0.4,"sound":3.0}"#;
+        let mut speed: Speed = serde_json::from_str(earlier).unwrap();
+        assert!(!speed.is_from("0.6.2"));
+        speed.version = "0.6.2".into();
+        assert!(speed.is_from("0.6.2"));
+    }
 
     /// The copy from before the last change may be the one with the door open and a token the person threw away.
     #[test]

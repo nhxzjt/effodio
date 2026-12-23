@@ -4,7 +4,7 @@
 //! One JSON object per line in (`{"id": 1, "op": "search", "q": "dog on the beach"}`), one per line out
 //! (`{"id": 1, "ok": true, "result": {...}}`).
 
-use crate::{device, emit, open_model, vector_source};
+use crate::{device, emit, open_model, open_whole_model, vector_source};
 use anyhow::{anyhow, bail, Result};
 use effodio_core::config::{self, Config};
 use effodio_core::indexer::query_prompt;
@@ -167,7 +167,7 @@ impl Session {
 
     fn full_model(&mut self) -> Result<&mut Embedder> {
         if self.full.is_none() {
-            self.full = Some((open_model(false, device(&self.config))?, Instant::now()));
+            self.full = Some((open_whole_model(device(&self.config))?, Instant::now()));
         }
         let (model, used) = self.full.as_mut().unwrap();
         *used = Instant::now();
