@@ -90,10 +90,12 @@ WebView2, which the installer fetches from Microsoft on the rare computer withou
 card for reading your files when it is faster and gives the same vectors. Settings > Reading files shows the result and lets you
 choose. Searching stays on the processor. If the card cannot take the model, the processor does the work.
 
-**Where the files come from.** The place their makers publish them: Hugging Face and GitHub. The two face models have both addresses.
-The app asks `effodio.nhaajt.com/models/` first, where a copy of Effodio's own can stand; there is none yet, so while Hugging Face is
-down a first install stops at the search and speech models, and goes on from there when the command is run again. The size and SHA-256
-of every file are checked whatever its source, so no source has to be trusted. A company can point `EFFODIO_MIRROR` at its own copy.
+**Where the files come from.** The places their makers publish them: Hugging Face and GitHub. Every model has a second address: OpenCV's
+GitHub for the two face models, and ModelScope (Alibaba's model site) for the search and speech models. ModelScope is asked only when
+Hugging Face does not deliver, and it can be a good deal slower. Its copy of the speech model was put there by a private person, not by
+the makers. The size and SHA-256 of every file are checked whatever its source, so no source has to be trusted. FFmpeg and the speech
+program come from GitHub alone. The app asks `effodio.nhaajt.com/models/` first, where a copy of Effodio's own can stand; there is none
+yet. A company can point `EFFODIO_MIRROR` at its own copy.
 
 **Without the internet.** `Effodio_<version>_x64-full-setup.exe` carries the search model, the face models and FFmpeg.
 For everything, run `effodio-helper pack <folder> --all` on a connected computer and copy the folder to

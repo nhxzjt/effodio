@@ -63,6 +63,7 @@ pub fn sources(wanted: &Wanted) -> Vec<String> {
     urls.push(format!("{}/{}", mirror.trim_end_matches('/'), wanted.name));
     urls.extend(on_the_makers_own_github(wanted.name).map(str::to_string));
     urls.push(wanted.origin.to_string());
+    urls.extend(on_modelscope(wanted.name).map(str::to_string));
     urls
 }
 
@@ -73,6 +74,24 @@ fn on_the_makers_own_github(name: &str) -> Option<&'static str> {
         ),
         "face_recognition_sface_2021dec.onnx" => Some(
             "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx",
+        ),
+        _ => None,
+    }
+}
+
+fn on_modelscope(name: &str) -> Option<&'static str> {
+    match name {
+        "embeddinggemma-2-Q8_0.gguf" => Some(
+            "https://modelscope.cn/models/ggml-org/embeddinggemma-2-GGUF/resolve/51d98d5489e2d4e64c25081d3ef0b5379ba12a39/embeddinggemma-2-Q8_0.gguf",
+        ),
+        "mmproj-embeddinggemma-2-Q8_0.gguf" => Some(
+            "https://modelscope.cn/models/ggml-org/embeddinggemma-2-GGUF/resolve/51d98d5489e2d4e64c25081d3ef0b5379ba12a39/mmproj-embeddinggemma-2-Q8_0.gguf",
+        ),
+        "ggml-small.bin" => Some(
+            "https://modelscope.cn/models/cjc1887415157/whisper.cpp/resolve/ac12dbec310c2fd6e67398e808c40d80210ce4d0/ggml-small.bin",
+        ),
+        "ggml-silero-v5.1.2.bin" => Some(
+            "https://modelscope.cn/models/ggml-org/whisper-vad/resolve/a862d97b76bc27d0f6355e16d93bed7dd809d277/ggml-silero-v5.1.2.bin",
         ),
         _ => None,
     }
@@ -266,6 +285,34 @@ mod tests {
             assert!(hosts.iter().any(|url| url.starts_with("https://github.com/opencv/") && url.ends_with(file.name)));
             assert!(hosts.contains(&origin));
         }
+    }
+
+    #[test]
+    fn every_model_has_a_second_home_and_modelscope_is_asked_last() {
+        let speech =
+            ["ggml-small.bin", "ggml-silero-v5.1.2.bin"].map(|name| (name, format!("https://huggingface.co/{name}")));
+        let search = effodio_embed::files::ALL.map(|file| (file.name, file.url()));
+        for (name, origin) in search.into_iter().chain(speech) {
+            let hosts = sources(&Wanted { name, bytes: 1, sha256: "", origin: &origin });
+            let last = hosts.last().unwrap();
+            assert!(last.starts_with("https://modelscope.cn/models/") && last.ends_with(&format!("/{name}")), "{name}");
+            assert_eq!(hosts[hosts.len() - 2], origin);
+        }
+    }
+
+    #[test]
+    #[ignore = "goes online"]
+    fn the_speech_finder_comes_from_modelscope_when_hugging_face_is_down() {
+        let out = tempfile::tempdir().unwrap();
+        let target = out.path().join("ggml-silero-v5.1.2.bin");
+        let wanted = Wanted {
+            name: "ggml-silero-v5.1.2.bin",
+            bytes: 885_098,
+            sha256: "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf",
+            origin: "http://127.0.0.1:9/down",
+        };
+        obtain(&wanted, &target, &mut |_| {}).unwrap();
+        assert_eq!(sha256(&target).unwrap(), wanted.sha256);
     }
 
     #[test]

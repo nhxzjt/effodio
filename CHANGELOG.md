@@ -1,5 +1,11 @@
 # Changes
 
+## 0.6.3
+
+- **A second address for every model.** The search and speech models came from Hugging Face alone, so a new install stopped while it was
+  down. When it does not deliver, the install command and the app now go on to ModelScope, Alibaba's model site, at fixed revisions.
+  The size and SHA-256 are checked as before, so the files are the same ones. FFmpeg and the speech program still come from GitHub alone.
+
 ## 0.6.2
 
 In short: the install command now brings everything Effodio needs on a computer that has nothing, and the graphics card is used

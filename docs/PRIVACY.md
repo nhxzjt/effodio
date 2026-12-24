@@ -17,7 +17,8 @@ Effodio works on your computer and keeps what it learns there.
   computer or your index, the people in your photos are in it too: turn it on only where that's fine.
 - **Answers and spoken words run locally.** The answers come from the search model that is already installed; the speech
   model is a download you ask for. After that, questions, answers and transcripts never leave the machine.
-- **When it does go online.** To download the models and tools (from Effodio's own copy, or Hugging Face and GitHub), and
+- **When it does go online.** To download the models and tools (from Hugging Face and GitHub, and from ModelScope, run by Alibaba,
+  only when Hugging Face does not deliver; like any website, each sees the address of the computer that downloads), and
   once at start to ask effodio.nhaajt.com for the latest version number, which sends nothing about you and can be
   switched off in Settings. The local door for other tools is off by default, listens on this computer only and
   needs a token.
