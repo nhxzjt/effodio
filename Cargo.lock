@@ -1177,7 +1177,7 @@ dependencies = [
 
 [[package]]
 name = "effodio"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "anyhow",
  "blake3",
@@ -1198,7 +1198,7 @@ dependencies = [
 
 [[package]]
 name = "effodio-core"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1228,7 +1228,7 @@ dependencies = [
 
 [[package]]
 name = "effodio-embed"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "anyhow",
  "cc",
@@ -1237,7 +1237,7 @@ dependencies = [
 
 [[package]]
 name = "effodio-faces"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "anyhow",
  "tract-onnx",
@@ -1245,7 +1245,7 @@ dependencies = [
 
 [[package]]
 name = "effodio-helper"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "anyhow",
  "effodio-core",

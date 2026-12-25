@@ -1,5 +1,10 @@
 # Changes
 
+## 0.6.4
+
+- Nothing in how Effodio works has changed. The two programs, `effodio.exe` and `effodio-helper.exe`, no longer carry the folder
+  paths of the computer they were built on.
+
 ## 0.6.3
 
 - **A second address for every model.** The search and speech models came from Hugging Face alone, so a new install stopped while it was
