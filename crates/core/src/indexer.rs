@@ -323,6 +323,7 @@ impl<'a, E: Embed> Indexer<'a, E> {
                     on_event(Event::NoReader { reason });
                 }
             }
+            Err(_) if self.store.is_away(file.id)? => self.store.put_off(file.id)?,
             Ok(read) => {
                 let hash = if later { None } else { content_hash(path, file.size, self.options.full_hash_limit) };
                 let (state, progress) = match read.more {
@@ -960,6 +961,38 @@ mod tests {
         let hashed: i64 =
             store.db.query_row("SELECT COUNT(*) FROM files WHERE hash IS NOT NULL", [], |r| r.get(0)).unwrap();
         assert_eq!(hashed, 3);
+    }
+
+    #[test]
+    fn files_on_a_drive_that_was_unplugged_wait_until_it_is_back() {
+        let folder = tempfile::tempdir().unwrap();
+        let (drive, unplugged) = (folder.path().join("ổ đĩa"), folder.path().join("unplugged"));
+        fs::create_dir_all(&drive).unwrap();
+        for name in ["a.txt", "b.txt"] {
+            fs::write(drive.join(name), "The ferry leaves the harbour at dawn. ".repeat(20)).unwrap();
+        }
+        let roots = [crate::crawler::Root { path: drive.clone(), exclude: vec![] }];
+        let stop = AtomicBool::new(false);
+        let seen = crate::crawler::crawl(&roots, &Default::default(), &stop).files;
+        let mut store = Store::open(&folder.path().join("index.db")).unwrap();
+        store.reconcile(std::slice::from_ref(&drive), &seen).unwrap();
+        let read = |store: &mut Store| {
+            let mut indexer = Indexer {
+                store,
+                embed: &mut FakeEmbed,
+                options: Options { ocr: false, ..Default::default() },
+                stop: &stop,
+                pause: &AtomicBool::new(false),
+            };
+            indexer.run(|_| {}).unwrap()
+        };
+        fs::rename(&drive, &unplugged).unwrap();
+        assert_eq!(read(&mut store), Summary::default(), "a drive that is away is no fault of its files");
+        fs::rename(&unplugged, &drive).unwrap();
+        drop(store);
+        let mut store = Store::open(&folder.path().join("index.db")).unwrap();
+        fs::remove_file(drive.join("b.txt")).unwrap();
+        assert_eq!(read(&mut store), Summary { indexed: 1, failed: 1, ..Summary::default() });
     }
 
     #[test]

@@ -50,7 +50,7 @@ export async function mountExposed(room: Room): Promise<void> {
   if (!settings.exposed) {
     body.replaceChildren(
       h("div.nothing", h("h2", t("exposed.off")), h("button.button.primary", { type: "button", onclick: async () => {
-        await api.setConfig({ ...settings, exposed: true });
+        await api.setConfig({ ...(await api.getConfig()), exposed: true });
         void mountExposed(room);
       } }, t("exposed.turnOn"))),
     );

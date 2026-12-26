@@ -1,5 +1,15 @@
 # Changes
 
+## 0.6.5
+
+- A drive that is unplugged while its files are being read no longer turns them into files that failed for good: they wait. When the
+  drive is back, Effodio notices within about ten seconds, watches it again and reads what changed. Before, that took a restart.
+- "Only on power": what was put off on battery is read as soon as the computer is plugged in again.
+- A change inside a folder no longer makes Effodio walk through all chosen folders again.
+- Settings: a change made elsewhere (speech, pause, the language) is no longer undone by the next change on the page, and what you
+  are typing stays when a run of reading ends.
+- Taking back the pause while a full-screen program is open leaves the reading at rest until that program is closed.
+
 ## 0.6.4
 
 - Nothing in how Effodio works has changed. The two programs, `effodio.exe` and `effodio-helper.exe`, no longer carry the folder

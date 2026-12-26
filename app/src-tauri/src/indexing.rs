@@ -105,7 +105,7 @@ pub(crate) fn start_index(app: &AppHandle, paths: Option<Vec<PathBuf>>) {
             return;
         }
         if waiting_for.is_some() || settings.roots.is_empty() {
-            if matches!(waiting_for, Some("fullscreen" | "saver" | "load")) {
+            if matches!(waiting_for, Some("battery" | "fullscreen" | "saver" | "load")) {
                 // Nothing is lost: what was asked for is done when the resting ends.
                 shared.owed.store(true, Ordering::Relaxed);
             }
@@ -158,17 +158,21 @@ pub(crate) fn start_index(app: &AppHandle, paths: Option<Vec<PathBuf>>) {
 
 /// Watches the chosen folders; what changes is read a few seconds after things go quiet.
 pub(crate) fn watch(app: &AppHandle) {
-    use notify::{RecursiveMode, Watcher};
+    use notify::{event::ModifyKind, EventKind, RecursiveMode, Watcher};
     let settings = Config::load();
     let handle = app.clone();
     let watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
         let Ok(event) = result else { return };
-        if matches!(event.kind, notify::EventKind::Access(_)) {
+        if matches!(event.kind, EventKind::Access(_)) {
             return;
         }
         let shared = state(&handle);
         let mut dirty = shared.dirty.lock().unwrap();
+        let is_plain_change = matches!(event.kind, EventKind::Modify(kind) if !matches!(kind, ModifyKind::Name(_)));
         for path in event.paths {
+            if is_plain_change && (dirty.0.contains(&path) || is_shown_folder(&path)) {
+                continue;
+            }
             // The index's own files and Office's lock files change all the time.
             let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
             if name.starts_with("~$") || name.ends_with(".tmp") || name.ends_with(".crdownload") {
@@ -179,10 +183,52 @@ pub(crate) fn watch(app: &AppHandle) {
         dirty.1 = Instant::now();
     });
     let Ok(mut watcher) = watcher else { return };
-    for root in &settings.roots {
-        let _ = watcher.watch(&root.path, RecursiveMode::Recursive);
-    }
-    *state(app).watcher.lock().unwrap() = Some(watcher);
+    let away = settings.root_paths().into_iter().filter(|root| watcher.watch(root, RecursiveMode::Recursive).is_err());
+    let away = away.collect();
+    let shared = state(app);
+    *shared.watcher.lock().unwrap() = Some(watcher);
+    *shared.away.lock().unwrap() = away;
+}
+
+fn is_shown_folder(path: &Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|about| about.is_dir() && !effodio_core::rules::is_hidden(&about))
+}
+
+fn turned(roots: &[PathBuf], away: &[PathBuf], is_away: impl Fn(&Path) -> bool) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let turned = roots.iter().filter(|root| is_away(root) != away.contains(root)).cloned();
+    turned.partition(|root| !away.contains(root))
+}
+
+pub(crate) fn drives_loop(app: AppHandle) {
+    use notify::{RecursiveMode, Watcher};
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(10));
+        let shared = state(&app);
+        let known = shared.away.lock().unwrap().clone();
+        let (left, back) = turned(&Config::load().root_paths(), &known, effodio_core::crawler::is_away);
+        if left.is_empty() && back.is_empty() {
+            continue;
+        }
+        let mut is_any_back = false;
+        {
+            let mut watcher = shared.watcher.lock().unwrap();
+            let Some(watcher) = watcher.as_mut() else { continue };
+            let mut away = shared.away.lock().unwrap();
+            for root in left {
+                let _ = watcher.unwatch(&root);
+                away.push(root);
+            }
+            for root in back {
+                if watcher.watch(&root, RecursiveMode::Recursive).is_ok() {
+                    away.retain(|other| *other != root);
+                    is_any_back = true;
+                }
+            }
+        }
+        if is_any_back {
+            start_index(&app, None);
+        }
+    });
 }
 
 pub(crate) fn watch_loop(app: AppHandle) {
@@ -228,6 +274,7 @@ pub(crate) fn rest_loop(app: AppHandle) {
                 changed
             };
             if !changed {
+                go_on_with_what_is_owed(&app, reason.is_some());
                 continue;
             }
             let paused_by_person = Config::load().paused;
@@ -255,12 +302,47 @@ pub(crate) fn rest_loop(app: AppHandle) {
                 if matches!(current.waiting_for.as_deref(), Some("fullscreen" | "saver" | "load")) {
                     current.waiting_for = None;
                 }
-                drop(current);
-                if shared.owed.swap(false, Ordering::Relaxed) {
-                    start_index(&app, None);
-                }
             }
+            go_on_with_what_is_owed(&app, reason.is_some());
             publish(&app);
         }
     });
+}
+
+fn go_on_with_what_is_owed(app: &AppHandle, is_resting: bool) {
+    let shared = state(app);
+    if is_resting || !shared.owed.load(Ordering::Relaxed) || shared.index_state.lock().unwrap().running {
+        return;
+    }
+    let settings = Config::load();
+    if settings.paused || (settings.only_on_power && !native::on_power()) {
+        return;
+    }
+    shared.owed.store(false, Ordering::Relaxed);
+    start_index(app, None);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drive_is_noticed_once_when_it_goes_and_once_when_it_is_back() {
+        let (disk, stick) = (PathBuf::from("C:/Photos"), PathBuf::from("E:/Photos"));
+        let roots = [disk.clone(), stick.clone()];
+        let none: Vec<PathBuf> = Vec::new();
+        assert_eq!(turned(&roots, &[], |root| root == stick), (vec![stick.clone()], none.clone()));
+        assert_eq!(turned(&roots, std::slice::from_ref(&stick), |root| root == stick), (none.clone(), none.clone()));
+        assert_eq!(turned(&roots, std::slice::from_ref(&stick), |_| false), (none, vec![stick]));
+    }
+
+    #[test]
+    fn a_changed_folder_entry_is_told_from_a_changed_file() {
+        let folder = std::env::temp_dir().join(format!("effodio-shown-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("a.txt"), "x").unwrap();
+        assert!(is_shown_folder(&folder));
+        assert!(!is_shown_folder(&folder.join("a.txt")) && !is_shown_folder(&folder.join("gone")));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 }

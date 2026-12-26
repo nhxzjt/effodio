@@ -74,6 +74,7 @@ pub struct App {
     rest: Mutex<Option<effodio_core::rest::Reason>>,
     owed: AtomicBool,
     watcher: Mutex<Option<notify::RecommendedWatcher>>,
+    away: Mutex<Vec<PathBuf>>,
     /// The panel stays open when it loses the focus (a file dialog or a drag is under way).
     pinned: AtomicBool,
     pause_item: Mutex<Option<MenuItem<tauri::Wry>>>,
@@ -235,6 +236,7 @@ fn main() {
             rest: Mutex::new(None),
             owed: AtomicBool::new(false),
             watcher: Mutex::new(None),
+            away: Mutex::new(Vec::new()),
             pinned: AtomicBool::new(false),
             pause_item: Mutex::new(None),
             hotkey: Mutex::new(String::new()),
@@ -290,6 +292,7 @@ fn main() {
             // A shortcut that's taken mustn't stop the app from starting: the tray icon opens the panel too.
             let _ = apply(&handle, &settings, None);
             watch_loop(handle.clone());
+            drives_loop(handle.clone());
             rest_loop(handle.clone());
             if vault::locked() {
                 // Nothing can run until the key is dealt with, so the window opens whatever the start was.

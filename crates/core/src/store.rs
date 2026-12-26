@@ -294,7 +294,7 @@ impl Store {
         // (an unplugged drive, a share that's offline, a folder that can't be listed) keeps its files.
         let away: HashSet<String> = roots
             .iter()
-            .filter(|root| std::fs::read_dir(root).is_err())
+            .filter(|root| crate::crawler::is_away(root))
             .map(|root| root.to_string_lossy().into_owned())
             .collect();
         let gone: Vec<OldRow> =
@@ -570,6 +570,20 @@ impl Store {
         let error: String = error.chars().take(300).collect();
         self.db.execute("UPDATE files SET state = 'failed', error = ? WHERE id = ?", params![error, file])?;
         Ok(())
+    }
+
+    pub fn is_away(&self, file: i64) -> Result<bool> {
+        let root: Option<String> =
+            self.db.query_row("SELECT root FROM files WHERE id = ?", [file], |row| row.get(0)).optional()?;
+        Ok(root.is_some_and(|root| crate::crawler::is_away(Path::new(&root))))
+    }
+
+    pub fn holds_under(&self, folder: &Path) -> Result<bool> {
+        let inside = format!("{}{}", folder.to_string_lossy(), std::path::MAIN_SEPARATOR);
+        let pattern = format!("{}%", like_escape(&inside));
+        Ok(self.db.query_row("SELECT EXISTS(SELECT 1 FROM files WHERE path LIKE ? ESCAPE '\\')", [pattern], |row| {
+            row.get(0)
+        })?)
     }
 
     /// Leaves this file waiting and does not give it again in this run: what stood in the way was not the file.

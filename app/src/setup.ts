@@ -166,7 +166,8 @@ export async function mountSetup(container: HTMLElement, onDone: () => void): Pr
       finish.addEventListener("click", async () => {
         finish.disabled = true;
         try {
-          settings = await api.setConfig({ ...withRoots(), setup_done: true });
+          const { roots } = withRoots();
+          settings = await api.setConfig({ ...(await api.getConfig()), roots, setup_done: true });
           go(3);
         } catch (error) {
           report(error);

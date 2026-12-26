@@ -81,7 +81,8 @@ pub fn set_config(app: AppHandle, settings: Config) -> Result<Config, String> {
     let shared = state(&app);
     if settings.paused != before.paused {
         if let Some(task) = shared.index.lock().unwrap().as_ref() {
-            task.tell(if settings.paused { "pause" } else { "resume" });
+            let is_resting = shared.rest.lock().unwrap().is_some();
+            task.tell(if settings.paused || is_resting { "pause" } else { "resume" });
         }
         shared.index_state.lock().unwrap().paused = settings.paused;
     }

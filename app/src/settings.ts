@@ -65,11 +65,22 @@ export async function mountSettings(container: HTMLElement): Promise<void> {
   const scroller = h("div.scroll", h("div.settings", h("header", h("h1", t("settings.title")), index), page));
   container.replaceChildren(scroller);
 
+  let saving = 0;
+  let lastSave: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(task: () => Promise<T>): Promise<T> => {
+    saving += 1;
+    const turn = lastSave.then(task).finally(() => (saving -= 1));
+    lastSave = turn.catch(() => undefined);
+    return turn;
+  };
+
   const save = async (change: (draft: Config) => void, redraw = false) => {
-    const draft: Config = structuredClone(settings);
-    change(draft);
     try {
-      settings = await api.setConfig(draft);
+      settings = await inTurn(async () => {
+        const draft = await api.getConfig();
+        change(draft);
+        return api.setConfig(draft);
+      });
     } catch (error) {
       report(error);
       settings = await api.getConfig();
@@ -81,10 +92,11 @@ export async function mountSettings(container: HTMLElement): Promise<void> {
 
   const vault = await api.vaultState();
 
+  const phrase = h("input", { type: "password", autocomplete: "off", "aria-label": t("settings.keep.passphrase"), placeholder: t("settings.keep.passphrase") });
+  const result = h("p", { role: "status" });
+
   /** Privacy: what the lock covers, Windows Hello, and the export of what can't be made again. */
   const privacyParts = (): HTMLElement[] => {
-    const phrase = h("input", { type: "password", autocomplete: "off", "aria-label": t("settings.keep.passphrase"), placeholder: t("settings.keep.passphrase") });
-    const result = h("p", { role: "status" });
     const run = (task: (passphrase: string) => Promise<string | null>) => async () => {
       if (phrase.value.length < 8) {
         result.textContent = t("settings.keep.need");
@@ -104,9 +116,12 @@ export async function mountSettings(container: HTMLElement): Promise<void> {
       const back = await api.keepImport(passphrase);
       if (!back) return null;
       // The door's token belongs to this computer: the one it has now stays.
-      const incoming = { ...back.settings, door: { ...back.settings.door, token: settings.door.token, token_made: settings.door.token_made } };
-      settings = await api.setConfig(incoming);
+      settings = await inTurn(async () => {
+        const { token, token_made } = (await api.getConfig()).door;
+        return api.setConfig({ ...back.settings, door: { ...back.settings.door, token, token_made } });
+      });
       applyAppearance(settings.theme);
+      drawWhenFree();
       return t("settings.keep.restored", {
         people: back.people,
         collections: back.collections,
@@ -349,11 +364,23 @@ export async function mountSettings(container: HTMLElement): Promise<void> {
     return button;
   };
 
+  let isDrawOwed = false;
+  const drawWhenFree = () => {
+    const at = document.activeElement;
+    isDrawOwed = page.contains(at) && (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement);
+    if (!isDrawOwed && container.contains(page)) draw();
+  };
+  page.addEventListener("focusout", () =>
+    setTimeout(() => {
+      if (isDrawOwed && !saving) drawWhenFree();
+    }),
+  );
+
   draw();
   const refresh = async () => {
     try {
       current = await api.status();
-      if (container.contains(page)) draw();
+      drawWhenFree();
     } catch {
       /* the helper isn't there yet */
     }
@@ -365,6 +392,11 @@ export async function mountSettings(container: HTMLElement): Promise<void> {
       if (event.event === "finished" || event.event === "error") void refresh();
     }),
     api.on("index-finished", () => void refresh()),
+    api.on<Config>("config", (now) => {
+      if (saving || JSON.stringify(now) === JSON.stringify(settings)) return;
+      settings = now;
+      drawWhenFree();
+    }),
   );
   void refresh();
 }

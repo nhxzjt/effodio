@@ -259,8 +259,12 @@ fn touch(arguments: &Arguments) -> Result<()> {
             Change::Read(file) => seen.push(file),
             Change::Gone => gone.push(path),
             Change::LeftOut => left_out.push(path),
+            Change::Away => {}
             // A folder was renamed, moved in or changed in a way only a walk can tell.
-            Change::Folder => walk = true,
+            Change::Folder => {
+                let is_hidden = std::fs::metadata(&path).is_ok_and(|about| effodio_core::rules::is_hidden(&about));
+                walk = walk || !is_hidden || store.holds_under(&path)?;
+            }
         }
     }
     // A walk tells which files stand in the folder now, so that the files that went with it are known again by their

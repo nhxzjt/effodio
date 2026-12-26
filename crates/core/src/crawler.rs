@@ -82,10 +82,16 @@ pub enum Change {
     LeftOut,
     /// A folder that's there: only a walk says what changed in it. Its files must never be forgotten for this.
     Folder,
+    Away,
+}
+
+pub fn is_away(root: &Path) -> bool {
+    std::fs::read_dir(root).is_err()
 }
 
 pub fn change(path: &Path, roots: &[Root], custom: &Custom) -> Change {
     match std::fs::metadata(path) {
+        Err(_) if roots.iter().any(|root| path.starts_with(&root.path) && is_away(&root.path)) => Change::Away,
         Err(_) => Change::Gone,
         Ok(metadata) if metadata.is_dir() => Change::Folder,
         Ok(_) => match see(path, roots, custom) {
@@ -226,6 +232,8 @@ mod tests {
         assert!(matches!(change(&base.join("trip/beach.jpg"), &roots, &custom), Change::Read(_)));
         assert_eq!(change(&base.join("id_rsa"), &roots, &custom), Change::LeftOut);
         assert_eq!(change(&base.join("trip/deleted.jpg"), &roots, &custom), Change::Gone);
+        let unplugged = vec![Root { path: base.join("not here now"), exclude: vec![] }];
+        assert_eq!(change(&base.join("not here now/beach.jpg"), &unplugged, &custom), Change::Away);
     }
 
     /// The watcher reports any path under a root; a file reached through a link or a hidden folder is one the walk
