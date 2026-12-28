@@ -58,6 +58,9 @@ section { position: relative; padding-inline: var(--edge); }
 
 .hero { height: 100vh; height: 100svh; min-height: 640px; display: flex; flex-direction: column; justify-content: space-between; padding-block: clamp(5.6rem, 13vh, 9rem) clamp(1.6rem, 4.5vh, 3rem); }
 .pitch { max-width: 46vw; }
+.by { font-size: clamp(1.3rem, 1.9vw, 2rem); line-height: 1.2; letter-spacing: -.02em; margin-top: 1.3rem; max-width: none; }
+.by a { color: var(--blue); font-weight: 650; text-decoration-thickness: 2px; }
+.by a:hover { color: var(--ink); }
 .lede { font-size: clamp(1.1rem, 1.35vw, 1.4rem); line-height: 1.45; margin-top: 1.7rem; max-width: 27em; }
 #share { display: none; }
 .pitch .command { margin-top: 1.6rem; max-width: 590px; }
