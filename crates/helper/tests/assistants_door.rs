@@ -627,3 +627,42 @@ fn the_http_door_holds_back_a_card_number_whatever_the_record_says() {
     assert!(!reply.contains(&card()), "the card number is in the answer: {reply}");
     assert!(reply.contains("\"held_back\":1"), "the answer does not say that something was held back: {reply}");
 }
+
+#[test]
+fn dates_come_only_from_the_shared_folder_and_never_with_private_data() {
+    use effodio_core::due::{today, Day};
+    let world = World::new(0, 0);
+    let soon = Day::from_number(today().number() + 20);
+    let store = Store::open_with(&world.home.join("index.db"), None).unwrap();
+    for (id, path, text) in [
+        (900, world.alpha.join("lease.txt"), format!("The {A_WORD} lease ends on {soon}.\n")),
+        (901, world.bravo.join("rent.txt"), format!("The {B_WORD} rent is due on {soon}.\n")),
+        (902, world.alpha.join("pay.txt"), format!("Pay by {soon} with card {} please.\n", card())),
+    ] {
+        fs::write(&path, &text).unwrap();
+        let shown = fs::canonicalize(&path).unwrap().to_string_lossy().trim_start_matches("\\\\?\\").to_string();
+        let meta = fs::metadata(&path).unwrap();
+        let mtime = meta.modified().unwrap().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64();
+        let row = (id, &shown, world.profile.to_string_lossy(), meta.len() as i64, mtime);
+        let file = "INSERT INTO files(id, path, root, kind, size, mtime, state) VALUES(?, ?, ?, 'doc', ?, ?, 'done')";
+        store.db.execute(file, row).unwrap();
+        let places = effodio_core::exposed::scan_pieces(std::slice::from_ref(&text));
+        effodio_core::exposed::set(&store.db, id, &shown, meta.len(), mtime, &places).unwrap();
+        let segment =
+            "INSERT INTO segments(id, file, kind, modality, loc, excerpt) VALUES(?, ?, 'chunk', 'text', 1, ?)";
+        store.db.execute(segment, (id, id, &text)).unwrap();
+        store
+            .db
+            .execute("INSERT INTO fts(rowid, name, body, original) VALUES(?, '', ?, ?)", (id, &text, &text))
+            .unwrap();
+    }
+    drop(store);
+    let (id, secret) = world.add(600);
+    let mut door = world.connect(&id, &secret);
+    let (found, error) = door.tool("dates", json!({"days": 30}));
+    assert!(!error && found.contains("lease.txt") && found.contains(&soon.to_string()), "{found}");
+    assert!(!found.contains(B_WORD) && !found.contains("rent.txt"), "{found}");
+    assert!(!found.contains("pay.txt") && !found.contains("4539"), "{found}");
+    let (nearer, _) = door.tool("dates", json!({"days": 5}));
+    assert!(!nearer.contains("lease.txt") && nearer.contains("No shared file has a date"), "{nearer}");
+}

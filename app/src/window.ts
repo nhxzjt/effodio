@@ -15,13 +15,14 @@ import { togglePalette } from "./palette";
 import { statusLine } from "./panel";
 import { facesOf, mountPeople } from "./people";
 import { asHit, fly, report, Sheet, Tile, tileOf, Wall } from "./results";
+import { mountDue } from "./due";
 import { mountExposed } from "./exposed";
 import { mountSettings } from "./settings";
 import { mountSetup } from "./setup";
 import { mountTidy } from "./tidy";
 import { day, fileName, folderOf, h, icon, number, toast, whenSeen } from "./ui";
 
-type View = "search" | "map" | "duplicates" | "tidy" | "albums" | "people" | "ask" | "exposed" | "thread" | "settings" | "setup";
+type View = "search" | "map" | "duplicates" | "tidy" | "albums" | "people" | "ask" | "due" | "exposed" | "thread" | "settings" | "setup";
 
 interface Collection {
   id: number;
@@ -66,7 +67,7 @@ export async function mountWindow(root: HTMLElement): Promise<void> {
   })();
 
   // ---- The bar along the top: the places, and the window's own buttons. Dragging it moves the window.
-  const places: [View, string][] = [["search", t("nav.search")], ["map", t("nav.map")], ["albums", t("nav.albums")], ["people", t("nav.people")], ["ask", t("nav.ask")], ["tidy", t("nav.tidy")], ["exposed", t("nav.exposed")]];
+  const places: [View, string][] = [["search", t("nav.search")], ["map", t("nav.map")], ["albums", t("nav.albums")], ["people", t("nav.people")], ["ask", t("nav.ask")], ["due", t("nav.due")], ["tidy", t("nav.tidy")], ["exposed", t("nav.exposed")]];
   const links = new Map<View, HTMLElement>(places.map(([name, label]) => [name, h("button", { type: "button", onclick: () => (name === "search" ? home() : go(name)) }, label)]));
   const gear = h("button", { type: "button", title: t("nav.settings"), "aria-label": t("nav.settings"), onclick: () => go("settings") }, icon("settings", 18));
   links.set("settings", gear);
@@ -256,6 +257,8 @@ export async function mountWindow(root: HTMLElement): Promise<void> {
     view = next;
     if (field) field.words = view === "setup" ? 0.6 : 0.415;
     for (const [name, link] of links) link.toggleAttribute("aria-current", name === (view === "duplicates" ? "tidy" : view === "thread" ? "search" : view));
+    const open = nav.querySelector<HTMLElement>("[aria-current]");
+    if (open) nav.scrollLeft = open.offsetLeft - nav.offsetLeft - (nav.clientWidth - open.offsetWidth) / 2;
     look(null);
     content.replaceChildren();
     content.className = `page ${view}`;
@@ -294,6 +297,9 @@ export async function mountWindow(root: HTMLElement): Promise<void> {
         break;
       case "ask":
         void mountAsk(room);
+        break;
+      case "due":
+        void mountDue(room);
         break;
       case "exposed":
         void mountExposed(room);

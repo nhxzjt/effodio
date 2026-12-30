@@ -79,6 +79,29 @@ it suggests, says why, and leaves the choice to you.
 
 <p align="center"><img src="docs/tidy.jpg" width="640" alt="Tidy up: two copies of one photo, with the one to keep and the reason"></p>
 
+## New in 1.0: the dates in your files
+
+A bill says "pay by", a lease says "ends on", a certificate says "expires". Effodio reads those dates where they stand and
+puts them on one page, soonest first, **each inside the sentence it came from** and one click from its page in the file.
+
+- It tells you a week and a day before, if you want it to. The notice names the file, never its text.
+- A date that can be read two ways (03/04) is shown with both days, never silently as one.
+- One click makes a calendar file; *Done* takes a date off the list, in every copy of that paper.
+- English and Vietnamese. Fixed rules, no model that writes: the same file always gives the same dates.
+
+On 510 public contracts it found 62 of the 71 expiry dates that lawyers had marked, in 1.7 seconds. Of a hundred other dates it
+listed, 92 were days something really ends or must be done by. So use it to be reminded, not as proof that nothing else is due.
+
+<p align="center"><img src="docs/dates.jpg" width="820" alt="The Dates page: a dentist's appointment and a water bill, each with the sentence that holds the date"></p>
+
+And the terminal has the whole search now, with `--json` for your own scripts:
+
+```
+effodio find "warranty water damage"
+effodio ask "when does the lease end"
+effodio due --days 30
+```
+
 ## Measured, not promised
 
 Every number has its command in [docs/BENCHMARK.md](docs/BENCHMARK.md), and the results that do not flatter are there too.
@@ -90,6 +113,7 @@ Every number has its command in [docs/BENCHMARK.md](docs/BENCHMARK.md), and the 
 | One search, median / 95th percentile | 18 / 28 ms |
 | One search over 500,000 pieces of text and pictures, median | 0.19 s |
 | Right sentence first, public XQuAD set, English / Vietnamese not seen before | 80% / 74% |
+| Expiry dates marked by lawyers in 510 public contracts, found | 62 of 71 |
 | Private data in 3,500 look-alike documents: false alarms | 9 |
 | Enlarged copies seen through, photos not used for tuning | 87% |
 | A new sealed process for every file: extra processor time, with the real model | 8%, within the noise |
@@ -119,6 +143,7 @@ running it. All of it is in [docs/SAFETY.md](docs/SAFETY.md) and [docs/PRIVACY.m
 <p align="center"><img src="docs/map.jpg" width="820" alt="The map: every file beside what it resembles"></p>
 
 - **The map**: every file beside what it resembles, whatever folder it is in.
+- **Open in Rotae**: a result goes on to [Rotae](https://rotae.nhaajt.com), our file converter, when it is installed.
 - **From any app**: Ctrl+Shift+Space opens a small panel over what you are doing.
 - **Search by example**: drop a picture, draw a sketch, or press Tab on a result to find what is like it.
 - **People**: name a face once and the name finds every photo. Off until you turn it on.
@@ -159,6 +184,9 @@ On 15 December 2026 we read the public pages of Fenn, LocalSynapse, SearchAble, 
 None of them describes the five things above. Some come near in one point: Fenn can anonymise a file before you share it, and
 FilePilot limits an assistant to the folders you allow. We read pages, not their code: if one of them does more than it says,
 [tell us](https://github.com/nhxzjt/effodio/issues) and this paragraph changes.
+
+On 30 December 2026 we read two more, Trailback and Aristodoc. Both list the dates they find in files, as Effodio does since 1.0,
+so that page is not on the list of five.
 
 ## Thanks and licence
 

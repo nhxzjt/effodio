@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["crates/embed", "crates/faces", "crates/core", "crates/helper", "app/src-tauri"]
+members = ["crates/embed", "crates/faces", "crates/core", "crates/helper", "crates/word", "app/src-tauri"]
 
 [workspace.package]
-version = "0.6.5"
+version = "1.0.0"
 edition = "2021"
 license = "MIT"
 

@@ -40,6 +40,15 @@ Off until you turn it on.
 - **Answers in your own words**: a question gets the sentences of your own files that say it, exactly as written, best
   first, each opened at its page or second. Nothing is written by a model, so nothing can be invented; when nothing in
   your files answers well enough, it says so. It uses the search model that is already there: no extra download.
+- **Dates**: the days in your own files that something depends on (pay by, due, ends, expires, renews, an appointment),
+  soonest first, each in its sentence and opened at its page. A date counts only beside such words, in English or
+  Vietnamese, or under such a heading in a table; a letter's own date does not. A date that can be read two ways, such as
+  03/04/2027, is read the way your Windows writes dates and shown with the other day beside it. *Done* takes it off the
+  list; the same line in several copies of a paper is one line. *To a calendar file* writes an `.ics` that any calendar
+  opens. *Tell me a week and a day before* shows a Windows notice with the kind of date and the name of the file while
+  Effodio is running, and waits while a full-screen program is open. It is off until you switch it on. *Turn off* stops
+  the looking and forgets what was found.
+- **Open in Rotae**: beside a result, when Rotae is installed. It hands over the path of that one file.
 - **Why this was found**: every result says, in plain words, which of your words it has, whether it is close in meaning,
   and which filters it passed.
 - **Words spoken in recordings and videos**: a download you ask for; after it, you can search for what was said.
@@ -62,6 +71,22 @@ Press **Ctrl+Shift+Space** in any app for the search panel.
 | Ctrl+C | Copy the file |
 | Ctrl+O | The same search in the window |
 | Esc | Clear, then close |
+
+## In the terminal
+
+The installer puts `effodio` on your PATH. On its own it opens the window; with a word after it, it answers where you are:
+
+```
+effodio find <words>          files by what is in them; the same filters as in the window
+effodio ask <question>        the sentences of your files that answer it
+effodio due [--days 30]       the dates in your files that something depends on
+```
+
+`--json` gives each answer as one line of JSON, `--limit 20` sets how many files `find` shows, and the exit code is 0 unless
+something went wrong. It reads the same locked index as the window, whether the window is open or not. With Windows Hello
+switched on, every command asks for it first. These commands are you:
+they see everything Effodio knows. To let another program see only some folders, make it an assistant
+([ASSISTANTS.md](ASSISTANTS.md)).
 
 ## Installing, in detail
 

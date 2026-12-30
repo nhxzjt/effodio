@@ -8,7 +8,7 @@ Two doors let a program that is not Effodio's window ask for the text of your fi
 |---|---|---|
 | How | `effodio-helper mcp --assistant <id>` over standard input and output | `http://127.0.0.1:<port>`, a token with every request |
 | Reaches | the folders given to that assistant | the folders given to any assistant that is switched on, nothing if there is none |
-| Gives | search, read, list: text, read-only | `/search`: the path, the place in the file and the words around the match, nothing else (not where a picture was taken, nor the camera); `/status`: only that the door is open |
+| Gives | search, read, list, dates: text, read-only | `/search`: the path, the place in the file and the words around the match, nothing else (not where a picture was taken, nor the camera); `/status`: only that the door is open |
 | Ends | on the assistant's end date, or when you switch it off | after 90 days (a token with no date gets today's date when first seen), or when you switch it off |
 | Limit | the assistant's requests a minute, counted in the index for that assistant (starting it again, or emptying the record, does not reset it) | the same folders and the same gate |
 

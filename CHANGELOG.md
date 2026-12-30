@@ -1,5 +1,21 @@
 # Changes
 
+## 1.0.0
+
+- **Dates**: a new page with the days in your own files that something depends on: a bill to pay, a contract that ends, a
+  certificate that expires, an appointment. Each stands in the sentence it was found in and opens at its page. Done, a calendar
+  file, and, if you switch it on, a Windows notice a week and a day before. English and Vietnamese; found by fixed rules in the
+  text Effodio has already read, so there is nothing to download and nothing to index again.
+- **The terminal**: `effodio find`, `effodio ask` and `effodio due`, with `--json` for scripts. `effodio` alone opens the window,
+  as before.
+- **Assistants** have a fourth tool, `dates`, with the same key, folders and gate as the others.
+- **Open in Rotae** beside a result, when Rotae is installed.
+- In a narrow window the name of the open page is always in view in the bar at the top.
+- The engine's own warnings no longer appear between the answers in the terminal.
+- Measured and not used: Windows ML, which was slower than the engine Effodio has (docs/BENCHMARK.md).
+- From 1.0 on, an export and the settings made by one version can be read by every later one. The index can always be made
+  again from your files.
+
 ## 0.6.5
 
 - A drive that is unplugged while its files are being read no longer turns them into files that failed for good: they wait. When the

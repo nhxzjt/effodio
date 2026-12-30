@@ -8,6 +8,7 @@
 //!   effodio-helper model            download the model files (progress as JSON lines)
 //!   effodio-helper status           what's in the index
 
+mod due;
 mod exposed;
 mod faces;
 mod fetch;
@@ -127,7 +128,9 @@ impl Arguments {
         let mut index = 0;
         while index < arguments.len() {
             match arguments[index].strip_prefix("--") {
-                Some(name) if index + 1 < arguments.len() && !arguments[index + 1].starts_with("--") => {
+                Some(name)
+                    if name != "json" && index + 1 < arguments.len() && !arguments[index + 1].starts_with("--") =>
+                {
                     named.push((name.to_string(), arguments[index + 1].clone()));
                     index += 1;
                 }
@@ -360,6 +363,26 @@ fn status(arguments: &Arguments) -> Result<()> {
     Ok(())
 }
 
+const HELP: &str = "effodio                       opens the window
+effodio find <words>          finds files by what is in them
+effodio ask <question>        the sentences of your files that answer it
+effodio due [--days 30]       the dates in your files that something depends on
+
+  --json                      the answer for another program to read
+  --limit <n>                 how many files find shows (10)
+
+Filters in find: kind:pdf  in:Downloads  after:2026-10  before:2026-12  \"exact words\"  -word";
+
+fn place(hit: &serde_json::Value) -> String {
+    match (hit["segment_kind"].as_str(), hit["loc"].as_f64()) {
+        (Some("page"), Some(page)) => format!(" · page {page}"),
+        (Some("sound" | "frame"), Some(second)) => {
+            format!(" · {}:{:02}", second as u64 / 60, second as u64 % 60)
+        }
+        _ => String::new(),
+    }
+}
+
 fn search(arguments: &Arguments) -> Result<()> {
     let words = arguments.bare.join(" ");
     if words.trim().is_empty() {
@@ -377,19 +400,12 @@ fn search(arguments: &Arguments) -> Result<()> {
         println!("Nothing found.");
     }
     for hit in hits {
-        let place = match (hit["segment_kind"].as_str(), hit["loc"].as_f64()) {
-            (Some("page"), Some(page)) => format!(" · page {page}"),
-            (Some("sound" | "frame"), Some(second)) => {
-                format!(" · {}:{:02}", second as u64 / 60, second as u64 % 60)
-            }
-            _ => String::new(),
-        };
         println!(
             "{:6.2} {} {}{}{}",
             hit["score"].as_f64().unwrap_or(0.0),
             if hit["strong"].as_bool() == Some(true) { " " } else { "~" },
             hit["path"].as_str().unwrap_or_default(),
-            place,
+            place(&hit),
             hit["excerpt"]
                 .as_str()
                 .map(|e| format!("\n         {}", e.chars().take(140).collect::<String>()))
@@ -398,6 +414,37 @@ fn search(arguments: &Arguments) -> Result<()> {
     }
     println!("({} ms)", result["ms"].as_f64().unwrap_or(0.0).round());
     Ok(())
+}
+
+fn ask(arguments: &Arguments) -> Result<()> {
+    let question = arguments.bare.join(" ");
+    if question.trim().is_empty() {
+        bail!("say what to ask: effodio ask <question>");
+    }
+    let mut session = serve::Session::open(&arguments.database(), arguments.config())?;
+    let result = session.handle(&json!({"op": "answers", "q": question}))?;
+    if arguments.get("json").is_some() {
+        emit(&result);
+        return Ok(());
+    }
+    let answers = result["answers"].as_array().cloned().unwrap_or_default();
+    if answers.is_empty() {
+        println!("Nothing in your files answers that.");
+    }
+    for answer in answers {
+        println!("{}", answer["text"].as_str().unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" "));
+        println!("    {}{}\n", answer["hit"]["path"].as_str().unwrap_or_default(), place(&answer["hit"]));
+    }
+    Ok(())
+}
+
+fn coming_up(arguments: &Arguments) -> Result<()> {
+    if !arguments.config().due {
+        bail!("looking for dates is off: turn it on in Effodio, on the page Dates");
+    }
+    let ahead = arguments.get("days").map(str::parse).transpose()?;
+    let mut session = serve::Session::open(&arguments.database(), arguments.config())?;
+    due::print(&mut session, ahead, arguments.get("json").is_some())
 }
 
 /// Reads the text in one picture and says which languages Windows can read: for checking a computer.
@@ -447,7 +494,10 @@ fn main() {
         return;
     }
     // Every file of the person that is parsed (PDF, Office, pictures) is parsed in a reader process of its own.
-    if !matches!(command, "model" | "files" | "pack" | "path" | "speed" | "speed-gpu" | "help") {
+    if !matches!(
+        command,
+        "model" | "files" | "pack" | "path" | "speed" | "speed-gpu" | "help" | "--help" | "-h" | "--version"
+    ) {
         if let Ok(program) = std::env::current_exe() {
             effodio_core::readers::sandbox::install(
                 effodio_core::readers::sandbox::Start { program, arguments: vec!["reader".into()] },
@@ -455,7 +505,10 @@ fn main() {
             );
         }
     }
-    if !matches!(command, "model" | "files" | "pack" | "path" | "speed" | "speed-gpu" | "help") {
+    if !matches!(
+        command,
+        "model" | "files" | "pack" | "path" | "speed" | "speed-gpu" | "help" | "--help" | "-h" | "--version"
+    ) {
         // The app that already holds the key (Windows Hello kept it) puts it on the first line of the input.
         let handed = arguments.iter().any(|argument| argument == effodio_core::vault::HANDOFF_FLAG);
         let result = if handed {
@@ -474,7 +527,17 @@ fn main() {
         "serve" => serve::run(&rest.database(), rest.config()),
         "mcp" => mcp::run(&arguments, &rest.database()),
         "assistant" => mcp::manage(&arguments, &rest.database()),
-        "search" => search(&rest),
+        "search" | "find" => search(&rest),
+        "ask" => ask(&rest),
+        "due" => coming_up(&rest),
+        "help" | "--help" | "-h" => {
+            println!("{HELP}");
+            Ok(())
+        }
+        "--version" => {
+            println!("effodio {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
         "speed" => speed::run(rest.get("quick").is_some()),
         "speed-gpu" => speed::gpu_child(rest.get("quick").is_some()),
         "estimate" => estimate(&rest),

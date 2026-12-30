@@ -1,0 +1,9 @@
+[package]
+name = "effodio-word"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "effodio-word"
+path = "src/main.rs"

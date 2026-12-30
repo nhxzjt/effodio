@@ -119,6 +119,10 @@ fn best_of(files: &[Value]) -> (Value, Vec<&'static str>, Value) {
 }
 
 impl Session {
+    pub fn store(&mut self) -> &mut effodio_core::store::Store {
+        &mut self.searcher.store
+    }
+
     pub fn open(database: &Path, config: Config) -> Result<Session> {
         let (store, recovered) = effodio_core::guard::open_guarded(database)?;
         if let Some(recovery) = recovered {
@@ -401,6 +405,9 @@ impl Session {
             return answer;
         }
         if let Some(answer) = crate::exposed::handle(&mut self.searcher.store, request) {
+            return answer;
+        }
+        if let Some(answer) = crate::due::handle(&mut self.searcher.store, request) {
             return answer;
         }
         if let Some(answer) = crate::faces::handle(&self.searcher.store, request) {

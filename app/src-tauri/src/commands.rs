@@ -38,6 +38,8 @@ pub fn ask(app: AppHandle, request: Value) -> Result<Value, String> {
                 | "faces_of"
                 | "face_name"
                 | "answers"
+                | "due_look"
+                | "due_list"
                 | "exposed_rescan"
                 | "exposed_reveal"
                 | "exposed_recycle"

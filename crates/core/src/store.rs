@@ -211,6 +211,7 @@ impl Store {
         db.execute_batch(SCHEMA)?;
         db.execute_batch(crate::exposed::SCHEMA)?;
         crate::exposed::migrate(&db)?;
+        db.execute_batch(crate::due::SCHEMA)?;
         db.execute_batch(crate::assistants::SCHEMA)?;
         db.execute_batch("CREATE TEMP TABLE IF NOT EXISTS put_off(file INTEGER PRIMARY KEY)")?;
         Ok(Store { db, file: file.to_path_buf() })

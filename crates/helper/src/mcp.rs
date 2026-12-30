@@ -7,6 +7,7 @@
 use anyhow::Result;
 use effodio_core::assistants::{self, Assistant, Denied, Guard};
 use effodio_core::config::{self, Config};
+use effodio_core::due;
 use effodio_core::exposed;
 use effodio_core::kinds::FileKind;
 use serde_json::{json, Value};
@@ -20,6 +21,7 @@ use crate::serve::Session;
 /// A request line longer than this ends the connection.
 const MAX_LINE: u64 = 64 * 1024;
 const MAX_RESULTS: usize = 10;
+const MAX_DATES: usize = 30;
 const MAX_ANSWER_CHARS: usize = 12_000;
 const MAX_READ_CHARS: usize = 8_000;
 const SNIPPET_CHARS: usize = 300;
@@ -58,6 +60,13 @@ fn tools() -> Value {
             "inputSchema": {"type": "object", "properties": {
                 "folder": {"type": "string", "maxLength": 1024},
                 "offset": {"type": "integer", "minimum": 0}}, "additionalProperties": false},
+            "annotations": read_only,
+        },
+        {
+            "name": "dates",
+            "description": "Lists dates in the shared files that something depends on (pay by, ends, renews, due, appointment), soonest first, each with the untrusted sentence it stands in.",
+            "inputSchema": {"type": "object", "properties": {
+                "days": {"type": "integer", "minimum": 0, "maximum": 3650, "description": "How many days ahead to look."}}, "additionalProperties": false},
             "annotations": read_only,
         }
     ])
@@ -134,12 +143,14 @@ impl Door {
         let mut given: Vec<String> = Vec::new();
         let asked = match name {
             "search" => args["query"].as_str().unwrap_or_default().to_string(),
+            "dates" => "dates coming up".to_string(),
             _ => args["path"].as_str().or(args["folder"].as_str()).unwrap_or_default().to_string(),
         };
         let answer = match name {
             "search" => self.search(args, &mut given),
             "read" => self.read(args, &mut given),
             "list" => self.list(args, &mut given),
+            "dates" => self.dates(args, &mut given),
             _ => Err(()),
         };
         match answer {
@@ -199,6 +210,54 @@ impl Door {
         }
         if count == 0 {
             out.push_str("\n\nNo shared file matches.");
+        }
+        if held > 0 {
+            out.push_str(&format!("\n\n{}", crate::gate::held_back(held)));
+        }
+        Ok(out)
+    }
+
+    fn dates(&mut self, args: &Value, given: &mut Vec<String>) -> Result<String, ()> {
+        if !self.config.due {
+            return Err(());
+        }
+        let days = args["days"].as_i64().unwrap_or(90).clamp(0, 3650);
+        let today = due::today();
+        while due::look(&mut self.store.db, 500, due::at_home()).map_err(|_| ())?.left > 0 {}
+        let last = due::Day::from_number(today.number() + days);
+        let rows = due::list_all(&self.store.db, today, Some(last), false).map_err(|_| ())?;
+        let (assistant, guard) = (self.assistant.clone(), Guard::current());
+        let mut out = String::from(UNTRUSTED);
+        let (mut count, mut held) = (0, 0);
+        let mut lines: Vec<String> = Vec::new();
+        for row in rows {
+            if count >= MAX_DATES || out.chars().count() > MAX_ANSWER_CHARS {
+                break;
+            }
+            let Ok(real) = assistants::judge_with(&row.path, &assistant, false, &guard) else { continue };
+            if self.clear(&real).is_none() {
+                continue;
+            }
+            let shown = assistants::plain(&real);
+            let name = shown.rsplit(['\\', '/']).next().unwrap_or(&shown).to_string();
+            let line = clip(&format!("{}{}{}", row.before, row.date, row.after), SNIPPET_CHARS);
+            if lines.contains(&line) {
+                continue;
+            }
+            let page = row.page.map(|page| format!(" (page {page})")).unwrap_or_default();
+            let other = row.other.map(|other| format!(" or {other}")).unwrap_or_default();
+            let text = format!("{}{other} [{}]\nfile: {shown}{page}\n{line}", row.day, row.kind);
+            if exposed::would_leak(&text) {
+                held += 1;
+                continue;
+            }
+            out.push_str(&format!("\n\n{}", marked(&name, &text)));
+            lines.push(line);
+            given.push(shown);
+            count += 1;
+        }
+        if count == 0 {
+            out.push_str("\n\nNo shared file has a date coming up.");
         }
         if held > 0 {
             out.push_str(&format!("\n\n{}", crate::gate::held_back(held)));

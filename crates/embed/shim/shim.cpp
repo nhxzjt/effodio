@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -25,7 +26,8 @@ ggml_log_level g_level = GGML_LOG_LEVEL_INFO;
 
 void log_callback(ggml_log_level level, const char * text, void *) {
     if (level != GGML_LOG_LEVEL_CONT) g_level = level;
-    if (g_level >= GGML_LOG_LEVEL_WARN && text) fputs(text, stderr);
+    static const ggml_log_level lowest = getenv("EFFODIO_ENGINE_LOG") ? GGML_LOG_LEVEL_INFO : GGML_LOG_LEVEL_ERROR;
+    if (g_level >= lowest && text) fputs(text, stderr);
 }
 
 bool is_gpu(ggml_backend_dev_t device) {

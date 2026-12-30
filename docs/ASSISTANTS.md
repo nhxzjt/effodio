@@ -23,7 +23,7 @@ secret in the environment variable `EFFODIO_ASSISTANT_SECRET`. `assistant list`,
 `clear-log` manage it. What can reach what:
 
 - The assistant can reach: the text of the files inside the folders you named for it, found through Effodio's index.
-  Read-only. Three tools (search, read, list), fixed descriptions, answers cut to a few thousand characters, at most 30
+  Read-only. Four tools (search, read, list, dates), fixed descriptions, answers cut to a few thousand characters, at most 30
   requests a minute. File text comes back marked as untrusted data.
 - It cannot reach: any other folder, however the path is written (links, junctions, `..`, other letter case, short names,
   Unicode forms, `\\?\` and share paths, alternate streams, device names, hard links to files outside); files with an

@@ -104,6 +104,46 @@ perfect lines (passwords, private keys) say the corpus is easy there, not that r
 numbers in forms this corpus does not (spaced oddly, split over lines, read by OCR with a wrong digit); a number read
 with a wrong digit fails its checksum and is missed. Recordings and videos are not looked at.
 
+## Dates that something depends on (`bench/due_contracts.py`)
+
+Public set: CUAD v1 (510 commercial contracts filed with the SEC, CC BY 4.0, not shipped), in which lawyers marked the clause that
+says when the contract ends. 66 of them write a day there, 71 days in all. Effodio is given the plain text of every contract, 40 MB.
+
+```
+cargo build --release -p effodio-core --example due
+python bench/due_contracts.py CUAD_v1.zip target/release/examples/due.exe
+```
+
+| | |
+|---|---|
+| marked expiry days found | 62 of 71 |
+| time for all 510 contracts, one core | 1.7 s |
+| dates listed that were not in the marked clause | 215 |
+
+At least three of the nine missed are not the day the contract ends but another day in the marked clause. The set marks only one
+kind of date, so the 215 others are not mistakes by themselves: one hundred of them, drawn at random after the last
+change of the rules, were read by hand. 92 are a day something ends, must be paid or must be done by; most of the other eight are the
+ends of accounting periods. The same person wrote the rules and read the hundred, and an earlier hundred was used to improve
+the rules, so some lines may have been in both.
+
+Contracts are long and formal. Bills, letters and Vietnamese papers were tried only on made-up examples (the unit tests). Not found,
+on purpose: a day described and not written ("thirty days after delivery"), and a date with no word beside it that says what it is for.
+
+## Windows ML: tried, not used
+
+Windows ML runs a model through ONNX Runtime and can use a neural processor (NPU). Tried on 30 December 2026 with ONNX Runtime
+1.24.4 and the ONNX files of the same model (onnx-community/embeddinggemma-2-ONNX), one passage of 388 tokens, twenty rounds,
+Core i9-14900KS and GeForce RTX 3080:
+
+| | ONNX Runtime | llama.cpp, as shipped |
+|---|---|---|
+| processor, 8-bit weights, 8 threads | 397 ms | 263 ms |
+| graphics card (DirectML, 16-bit / Vulkan, 8-bit) | 20.9 ms | 15.5 ms |
+| pictures on the graphics card | the picture part of the model stops with an error | 52 ms |
+
+The vectors agree, so it could be swapped in, but it is slower here and pictures did not run on the card. This computer has no NPU, so
+nothing is known about one, and Effodio does not claim to use it.
+
 ## Time at scale (`crates/core/examples/scale`, release, locked index, synthetic vectors)
 
 Time of one search in milliseconds, p50 / p95.

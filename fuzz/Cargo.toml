@@ -49,3 +49,9 @@ name = "request"
 path = "fuzz_targets/request.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "dates"
+path = "fuzz_targets/dates.rs"
+test = false
+doc = false

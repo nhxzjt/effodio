@@ -5,6 +5,7 @@
 mod cache_protocol;
 mod commands;
 mod door;
+mod due;
 mod helpers;
 mod indexing;
 mod native;
@@ -246,6 +247,9 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::ask,
+            due::due_save,
+            due::rotae_here,
+            due::rotae_open,
             commands::open_site,
             commands::app_version,
             commands::get_config,
@@ -294,6 +298,7 @@ fn main() {
             watch_loop(handle.clone());
             drives_loop(handle.clone());
             rest_loop(handle.clone());
+            due::due_loop(handle.clone());
             if vault::locked() {
                 // Nothing can run until the key is dealt with, so the window opens whatever the start was.
                 show_main(&handle, None, None);

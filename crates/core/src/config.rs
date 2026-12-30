@@ -128,6 +128,10 @@ pub struct Config {
     /// Look in the files for private data lying open (card numbers, keys, passwords) and list where.
     #[serde(default = "yes")]
     pub exposed: bool,
+    #[serde(default = "yes")]
+    pub due: bool,
+    #[serde(default)]
+    pub due_tell: bool,
     /// `auto` (what the speed check found faster), `cpu` or `gpu`.
     #[serde(default = "default_device")]
     pub device: String,

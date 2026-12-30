@@ -15,6 +15,10 @@ Effodio works on your computer and keeps what it learns there.
   short description of each in the index beside the files, on this computer only, so that a name you give once
   finds that person again. "Forget every face" in People deletes all of it, names included. If you share your
   computer or your index, the people in your photos are in it too: turn it on only where that's fine.
+- **Dates come from the index.** Effodio looks for them in the text it has already read, and keeps the day, its sentence and
+  the page in the same locked index. Turning the page off removes them. A Windows notice, off until you switch it on, shows
+  the kind of date and the file's name, never the sentence. A calendar file you save is a plain file: it holds the
+  sentences and is no longer locked.
 - **Answers and spoken words run locally.** The answers come from the search model that is already installed; the speech
   model is a download you ask for. After that, questions, answers and transcripts never leave the machine.
 - **When it does go online.** To download the models and tools (from Hugging Face and GitHub, and from ModelScope, run by Alibaba,

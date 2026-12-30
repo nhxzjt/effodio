@@ -72,6 +72,8 @@ export interface Config {
   rules: { skip_folders: string[]; skip_extensions: string[]; skip_kinds: Kind[] };
   ocr: boolean;
   exposed: boolean;
+  due: boolean;
+  due_tell: boolean;
   device: "auto" | "cpu" | "gpu";
   hotkey: string;
   theme: "system" | "light" | "dark";
@@ -211,6 +213,9 @@ export const saveExample = (bytes: Uint8Array, extension: string) =>
 export const openResult = (path: string, page?: number | null, second?: number | null) =>
   invoke<void>("open_result", { path, page: page ?? null, second: second ?? null });
 export const reveal = (path: string) => invoke<void>("reveal", { path });
+export const dueSave = (row: number | null) => invoke<number | null>("due_save", { row });
+export const rotaeHere = () => invoke<boolean>("rotae_here");
+export const rotaeOpen = (path: string) => invoke<{ opened: boolean }>("rotae_open", { path });
 export const copyFiles = (paths: string[]) => invoke<void>("copy_files", { paths });
 export const openMain = (view?: string, query?: string) =>
   invoke<void>("open_main", { view: view ?? null, query: query ?? null });

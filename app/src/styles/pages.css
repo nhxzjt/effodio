@@ -184,6 +184,34 @@ button.person:hover .faces { outline: 2px solid var(--ink); }
 .exposed-note { font-size: 14px; color: var(--wrong); }
 .exposed-note:empty { display: none; }
 
+.due { max-width: 960px; }
+.due-status { color: var(--soft); }
+.due-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: -8px 0 30px; }
+.due-bar > p { flex: 1 1 8em; font-weight: 520; }
+.due-bar .check { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 14px; }
+.due-group { margin-bottom: 36px; }
+.due-group h2 { font-size: 26px; margin-bottom: 14px; }
+.due-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 6px 22px; align-items: start; padding: 18px 20px; margin-bottom: 8px; background: var(--paper); }
+.due-row[data-done] { opacity: .55; }
+.due-row time { display: grid; gap: 2px; }
+.due-row time b { font-size: 34px; line-height: 1; font-weight: 520; letter-spacing: -.02em; }
+.due-row time span { font-size: 13px; color: var(--soft); }
+.due-row[data-group="late"] time b { color: var(--wrong); }
+.due-what { display: grid; gap: 6px; min-width: 0; }
+.due-when { color: var(--soft); font-size: 14px; }
+.due-when strong { color: var(--ink); font-weight: 560; }
+.due-when em { font-style: normal; }
+.due-line { font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; user-select: text; }
+.due-file { justify-self: start; display: grid; gap: 1px; padding: 0; max-width: 100%; text-align: left; background: none; }
+.due-file span { overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--soft) 55%, transparent); }
+.due-file:hover span { text-decoration-color: currentColor; }
+.due-file small { overflow-wrap: anywhere; }
+.due-actions { display: grid; gap: 8px; justify-items: stretch; }
+@media (max-width: 720px) {
+  .due-row { grid-template-columns: 72px minmax(0, 1fr); }
+  .due-actions { grid-column: 2; display: flex; flex-wrap: wrap; }
+}
+
 /* Assistants */
 .assistants { display: grid; gap: 22px; }
 .assistants h3 { margin: 12px 0 2px; font-size: 17px; }

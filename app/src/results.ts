@@ -23,6 +23,9 @@ export const asHit = (file: FileLike): Hit => ({
   score: 0, z: null, cosine: null, words: 0, segment: -1, segment_kind: "name", loc: null, loc_end: null, excerpt: null, strong: true,
 });
 
+let rotaeKnown: Promise<boolean> | null = null;
+const hasRotae = () => (rotaeKnown ??= api.rotaeHere().catch(() => false));
+
 export function report(error: unknown): void {
   toast(typeof error === "string" ? error : error instanceof Error ? error.message : t("error.generic"));
 }
@@ -433,6 +436,8 @@ export class Sheet {
 
     const { similar, thread, more, close } = this.actions;
     const where = place(hit);
+    const rotae = h("button.button", { type: "button", hidden: true, onclick: () => void api.rotaeOpen(hit.path).catch(report) }, t("action.rotae"));
+    void hasRotae().then((here) => (rotae.hidden = !here));
     this.container.replaceChildren(
       stage,
       extra,
@@ -446,6 +451,7 @@ export class Sheet {
         h("button.button", { type: "button", onclick: () => void api.reveal(hit.path).catch(report) }, t("action.reveal")),
         thread ? h("button.button", { type: "button", onclick: () => thread(hit) }, t("action.thread")) : null,
         h("button.button", { type: "button", onclick: () => void api.copyFiles([hit.path]).then(() => toast(t("action.copied")), report) }, t("action.copy")),
+        rotae,
       ),
       quote,
       more?.(hit) ?? "",
