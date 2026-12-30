@@ -499,7 +499,7 @@ fn around(folded: &str, from: usize, to: usize) -> &str {
     let start = boundary(folded, from.saturating_sub(AROUND), true);
     let end = boundary(folded, to + AROUND, false);
     let before = &folded[start..from];
-    let start = start + SENTENCE_END.find_iter(before).last().map_or(0, |m| m.end() - 1);
+    let start = boundary(folded, start + SENTENCE_END.find_iter(before).last().map_or(0, |m| m.end() - 1), false);
     let after = &folded[to..end];
     &folded[start.min(from)..to + SENTENCE_END.find(after).map_or(after.len(), |m| m.start())]
 }
@@ -1177,9 +1177,30 @@ mod tests {
         assert_eq!(&found.line[found.at..found.at + found.len], "May 3, 2027");
     }
 
+    #[test]
+    fn a_sentence_may_open_with_any_sign() {
+        for sign in ["“", "‘", "•", "→", "…", "–", "✓", "期", "😀", "\u{fffd}"] {
+            for (text, day, kind) in [
+                (format!("Thank you. {sign}Amount due: $310.00 by 12 January 2027"), "2027-01-12", Kind::Pay),
+                (
+                    format!("Read this! {sign} The warranty is valid until 31 January 2027. {sign} Bye"),
+                    "2027-01-31",
+                    Kind::Ends,
+                ),
+                (
+                    format!("Kính gửi quý khách. {sign} Hạn thanh toán: 25/01/2027. {sign}Xin cảm ơn"),
+                    "2027-01-25",
+                    Kind::Pay,
+                ),
+            ] {
+                assert_eq!(one(&text), (day.to_string(), kind), "{text}");
+            }
+        }
+    }
+
     proptest::proptest! {
         #[test]
-        fn any_text_is_read_without_harm(text in "(\\PC|due |ngày |đến |/|\\.|0|1|2027|May |\\n| ){0,80}") {
+        fn any_text_is_read_without_harm(text in "(\\PC|due |ngày |đến |until |by |\\. “|; •|\\? 期|12/03/2027|3 May 2027|/|\\.|0|1|2027|May |\\n| ){0,80}") {
             for found in scan(&text, HERE) {
                 proptest::prop_assert!(found.line.get(found.at..found.at + found.len).is_some());
                 proptest::prop_assert!(Day::new(found.day.year, found.day.month.into(), found.day.day.into()).is_some());
