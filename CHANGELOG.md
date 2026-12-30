@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.1
+
+- **Dates** no longer stops at a file in which a sentence next to a date opens with a curly quote, a bullet or another special
+  sign, as many Word and PDF files have them. In 1.0.0 one such file kept every file after it off the page, and no notice came.
+  Nothing has to be set again: after the update the page reads what it had missed.
+
 ## 1.0.0
 
 - **Dates**: a new page with the days in your own files that something depends on: a bill to pay, a contract that ends, a

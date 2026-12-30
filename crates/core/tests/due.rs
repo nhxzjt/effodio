@@ -53,6 +53,19 @@ const BILL: &str = "Water bill number 42 for the flat. Please pay by 12 January 
 const NOTE: &str = "A quiet note about the garden and the weather of the week, with no day in it.\n";
 
 #[test]
+fn a_file_with_curly_quotes_and_bullets_leaves_the_others_their_dates() {
+    let letter =
+        "Thank you for your stay. “The deposit” is held until 5 February 2027.\n• Keys; • due by 3 February 2027\n";
+    let (_folder, mut store) = world(&[("a letter.txt", letter), ("bill.txt", BILL), ("lease.txt", LEASE)]);
+    assert_eq!(look(&mut store), 3);
+    let rows = due::list(&store.db, day(0), None, false).unwrap();
+    let found = names(&rows);
+    for (day, name) in [("2027-01-12", "bill.txt"), ("2027-01-31", "lease.txt"), ("2027-02-03", "a letter.txt")] {
+        assert!(found.contains(&(day.into(), name.into())), "{name}: {found:?}");
+    }
+}
+
+#[test]
 fn every_file_is_looked_at_once_and_a_changed_one_again() {
     let (folder, mut store) = world(&[("lease.txt", LEASE), ("bill.txt", BILL), ("note.txt", NOTE)]);
     assert_eq!(look(&mut store), 3);
