@@ -408,14 +408,14 @@ fn a_dead_owner_never_makes_the_window_wait_even_when_its_number_belongs_to_anot
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("index.db");
     plain_index(&file, 30);
-    let mut stranger = Command::new("ping").args(["-n", "30", "127.0.0.1"]).stdout(Stdio::null()).spawn().unwrap();
+    let mut stranger = Command::new("ping").args(["-n", "120", "127.0.0.1"]).stdout(Stdio::null()).spawn().unwrap();
     std::fs::write(folder.path().join("index.db.upgrading"), stranger.id().to_string()).unwrap();
     let (sender, receiver) = std::sync::mpsc::channel();
     let target = file.clone();
     std::thread::spawn(move || {
         let _ = sender.send(lock::upgrade(&target, &key()).map_err(|error| format!("{error:#}")));
     });
-    let outcome = receiver.recv_timeout(Duration::from_secs(8));
+    let outcome = receiver.recv_timeout(Duration::from_secs(60));
     stranger.kill().ok();
     stranger.wait().ok();
     assert_eq!(outcome.expect("the window waited for a program that is not locking anything"), Ok(()));

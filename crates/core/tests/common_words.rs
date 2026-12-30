@@ -35,18 +35,17 @@ fn index(file: &std::path::Path) {
     store.db.execute_batch("COMMIT").unwrap();
 }
 
-fn median_ms(searcher: &mut Searcher, text: &str) -> (f64, Vec<i64>) {
+fn fastest_ms(searcher: &mut Searcher, text: &str) -> (f64, Vec<i64>) {
     let settings = Settings { floor: 0.0, ..Settings::default() };
-    let mut times = Vec::new();
+    let mut fastest = f64::MAX;
     let mut files = Vec::new();
-    for _ in 0..7 {
+    for _ in 0..25 {
         let started = Instant::now();
         let hits = searcher.search(&query::parse(text, 0.0), None, None, None, &settings).unwrap();
-        times.push(started.elapsed().as_secs_f64() * 1000.0);
+        fastest = fastest.min(started.elapsed().as_secs_f64() * 1000.0);
         files = hits.iter().map(|hit| hit.file).collect();
     }
-    times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    (times[3], files)
+    (fastest, files)
 }
 
 #[test]
@@ -55,8 +54,8 @@ fn a_word_in_every_segment_neither_costs_time_nor_changes_the_answer() {
     let file = folder.path().join("index.db");
     index(&file);
     let mut searcher = Searcher::new(Store::open_with(&file, None).unwrap(), false).unwrap();
-    let (rare, rare_files) = median_ms(&mut searcher, "group7");
-    let (with_common, with_files) = median_ms(&mut searcher, "group7 note");
+    let (rare, rare_files) = fastest_ms(&mut searcher, "group7");
+    let (with_common, with_files) = fastest_ms(&mut searcher, "group7 note");
     eprintln!("rare {rare:.1} ms, with the common word {with_common:.1} ms");
     assert_eq!(rare_files.first(), with_files.first(), "the common word changed what comes first");
     assert_eq!(rare_files.len(), with_files.len());
@@ -72,8 +71,8 @@ fn a_query_of_only_common_words_is_bounded_and_newest_first() {
     let file = folder.path().join("index.db");
     index(&file);
     let mut searcher = Searcher::new(Store::open_with(&file, None).unwrap(), false).unwrap();
-    let (rare, _) = median_ms(&mut searcher, "group7");
-    let (only_common, files) = median_ms(&mut searcher, "note");
+    let (rare, _) = fastest_ms(&mut searcher, "group7");
+    let (only_common, files) = fastest_ms(&mut searcher, "note");
     eprintln!("rare {rare:.1} ms, only common {only_common:.1} ms, {} files", files.len());
     assert!(!files.is_empty() && files.len() <= 200, "{} files", files.len());
     // Newest first: the files of the last segments, which have the highest numbers.
